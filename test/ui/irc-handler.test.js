@@ -376,3 +376,35 @@ test('kick and nick change lines', () => {
     const lines = chat.messageManager.get('#chan').slice(-2).map((message) => message.text);
     assert.deepEqual(lines, ['bob is now known as robert', 'robert was kicked by op (spam)']);
 });
+
+// Network icon (ISUPPORT draft/ICON)
+
+test('ISUPPORT draft/ICON sets the network icon', () => {
+    const { chat, receive } = createTestChat();
+    receive(':irc.test 001 me :Welcome');
+    receive(':irc.test 005 me BOT=B draft/ICON=https://irc.ergo.chat/favicon.ico :are supported by this server');
+    assert.equal(chat.networkIcon, 'https://irc.ergo.chat/favicon.ico');
+});
+
+test('ISUPPORT escapes in the icon URL are decoded', () => {
+    const { chat, receive } = createTestChat();
+    receive(':irc.test 005 me draft/ICON=https://irc.test/icon.png?a\x3Db :are supported by this server');
+    assert.equal(chat.networkIcon, 'https://irc.test/icon.png?a=b');
+});
+
+test('a network icon that is no http(s) URL is ignored', () => {
+    const { chat, receive } = createTestChat();
+    receive(':irc.test 005 me draft/ICON=javascript:alert(1) :are supported by this server');
+    assert.equal(chat.networkIcon, '');
+});
+
+test('the network icon is removed by -draft/ICON and on a new connection', () => {
+    const { chat, receive } = createTestChat();
+    receive(':irc.test 005 me draft/ICON=https://irc.test/icon.png :are supported by this server');
+    receive(':irc.test 005 me -draft/ICON :are supported by this server');
+    assert.equal(chat.networkIcon, '');
+
+    receive(':irc.test 005 me draft/ICON=https://irc.test/icon.png :are supported by this server');
+    receive(':irc.test 001 me :Welcome');
+    assert.equal(chat.networkIcon, '');
+});

@@ -55,7 +55,12 @@
                     :class="{ 'is-active': isServerWindow() }"
                     title="{{ t('server_window') }}"
                     @click="openServerWindow()">
-                <span class="icon-rail-icon"><i class="bi bi-terminal"></i></span>
+                <span class="icon-rail-icon" :class="{ 'rail-network-icon': networkIcon }">
+                    <template x-if="networkIcon">
+                        <img :src="networkIcon" alt="" referrerpolicy="no-referrer" x-on:error="networkIcon = ''">
+                    </template>
+                    <i class="bi bi-terminal" x-show="!networkIcon"></i>
+                </span>
                 <span class="rail-activity-dot" x-show="serverWindowActivity && !isServerWindow()" x-cloak></span>
             </button>
 

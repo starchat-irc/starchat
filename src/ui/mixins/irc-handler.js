@@ -147,6 +147,7 @@ const COMMAND_HANDLERS = {
     '001'(msg) {
         this.nickname     = msg.params[0];
         this.isRegistered = true;
+        this.networkIcon  = '';
         this._desiredNick = null;
         this._nickRetry   = 0;
         this.setConnectionState('connected');
@@ -468,6 +469,9 @@ const COMMAND_HANDLERS = {
             if (token.startsWith('VAPID=')) this.applyVapidKey?.(token.slice('VAPID='.length));
             // IRCv3 bot mode: the user mode that marks bots (usually B)
             if (token.startsWith('BOT=')) this.botModeChar = token.slice('BOT='.length).charAt(0);
+            // IRCv3 network icon draft
+            if (token.startsWith('draft/ICON=')) this.applyNetworkIcon?.(token.slice('draft/ICON='.length));
+            if (token === '-draft/ICON') this.networkIcon = '';
         }
     },
 

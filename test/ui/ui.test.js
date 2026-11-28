@@ -126,3 +126,65 @@ test('the colour scheme follows the system until a fixed one is chosen', async (
     assert.equal(listeners.size, 0);
     delete globalThis.matchMedia;
 });
+
+// Image viewer
+
+/** Click event on a fake element tree: image -> link (-> card). */
+function imageClick({ href = 'https://cdn.example.org/a.png', card = null, image = true, ...event } = {}) {
+    const cardElement = card ? { className: card } : null;
+    const link = {
+        getAttribute: name => (name === 'href' ? href : null),
+        closest: selector => (selector === '.youtube-card' && card === 'youtube-card' ? cardElement : null),
+    };
+    const target = {
+        closest: selector => {
+            if (selector === 'img.chat-media') return image ? { closest: sel => (sel === 'a[href]' ? link : null) } : null;
+            return null;
+        },
+    };
+    const calls = [];
+    return {
+        calls,
+        event: {
+            button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false,
+            target,
+            preventDefault: () => calls.push('preventDefault'),
+            stopPropagation: () => calls.push('stopPropagation'),
+            ...event,
+        },
+    };
+}
+
+test('a click on a chat image opens the image viewer instead of a new window', () => {
+    const { chat } = uiChat();
+    const { event, calls } = imageClick();
+    assert.equal(chat.handleChatImageClick(event), true);
+    assert.deepEqual(calls, ['preventDefault', 'stopPropagation']);
+    assert.equal(chat.imageViewer.url, 'https://cdn.example.org/a.png');
+
+    chat.closeImageViewer();
+    assert.equal(chat.imageViewer.url, '');
+});
+
+test('modifier keys and the middle button keep opening the image in a new tab', () => {
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+        const { chat } = uiChat();
+        const { event, calls } = imageClick(modifier);
+        assert.equal(chat.handleChatImageClick(event), false);
+        assert.deepEqual(calls, []);
+        assert.equal(chat.imageViewer.url, '');
+    }
+});
+
+test('YouTube thumbnails and clicks outside images are not taken by the viewer', () => {
+    const { chat } = uiChat();
+    assert.equal(chat.handleChatImageClick(imageClick({ card: 'youtube-card' }).event), false);
+    assert.equal(chat.handleChatImageClick(imageClick({ image: false }).event), false);
+    assert.equal(chat.imageViewer.url, '');
+});
+
+test('the image viewer only shows http(s) URLs', () => {
+    const { chat } = uiChat();
+    chat.openImageViewer('javascript:alert(1)');
+    assert.equal(chat.imageViewer.url, '');
+});

@@ -70,10 +70,33 @@ const NUMERIC_FORMATTERS = {
     '329': (p) => [['channel_created', { channel: p[1], date: formatEpoch(p[2]) }]],
 };
 
+/**
+ * Icon URL from the ISUPPORT token draft/ICON (IRCv3 network icon draft).
+ * The value may carry ISUPPORT escapes (\xHH). Only absolute http(s) URLs are used.
+ *
+ * @param {string} value Value after "draft/ICON="
+ * @return {string} The URL, '' when the value is unusable
+ */
+export function parseNetworkIcon(value) {
+    const decoded = String(value || '').replace(/\\x([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    try {
+        const url = new URL(decoded);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+    } catch {
+        return '';
+    }
+}
+
 export function serverWindowMixin() {
     return {
         serverWindowActivity: false,
         _lastServerCommandAt:  0,
+        /** Network icon from ISUPPORT draft/ICON, '' when the server sends none */
+        networkIcon: '',
+
+        applyNetworkIcon(value) {
+            this.networkIcon = parseNetworkIcon(value);
+        },
 
         isServerWindow(target = this.currentChannel) {
             return target === SERVER_WINDOW;

@@ -58,6 +58,9 @@ function mediaLabel(url) {
 
 export function uiMixin() {
     return {
+        /** Image shown large over the chat, url '' when closed */
+        imageViewer: { url: '' },
+
         // Nick colours: the user's own choice or a hue from a hash. Lightness comes from the theme.
 
         nickHueOf(nick) {
@@ -289,6 +292,7 @@ export function uiMixin() {
             chatWindow._mediaPlayersBound = true;
 
             chatWindow.addEventListener('click', (e) => {
+                if (this.handleChatImageClick(e)) return;
                 const mediaCard = e.target.closest?.('.media-play-card');
                 const youtubeCard = e.target.closest?.('.youtube-card');
                 if (!mediaCard && !youtubeCard) return;
@@ -312,6 +316,33 @@ export function uiMixin() {
                 }
                 (mediaCard || youtubeCard).replaceWith(player);
             });
+        },
+
+        /**
+         * Open the viewer for a plain click on a chat image. Ctrl/Shift/Meta or the middle
+         * button keep the default (open in a new tab).
+         *
+         * @param {MouseEvent} event
+         * @return {boolean} true when the viewer took the click
+         */
+        handleChatImageClick(event) {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+            const image = event.target?.closest?.('img.chat-media');
+            const link = image?.closest?.('a[href]');
+            if (!link || link.closest('.youtube-card')) return false;
+            event.preventDefault();
+            event.stopPropagation();
+            this.openImageViewer(link.getAttribute('href'));
+            return true;
+        },
+
+        openImageViewer(url) {
+            if (!/^https?:\/\//i.test(url || '')) return;
+            this.imageViewer = { url };
+        },
+
+        closeImageViewer() {
+            this.imageViewer = { url: '' };
         },
 
         // Input toolbar

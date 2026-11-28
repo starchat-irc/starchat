@@ -565,6 +565,8 @@
     "upload_link_copy_failed": "Link konnte nicht kopiert werden.",
     "attachment_hint": "Angehängtes Medium (Rücktaste zum Entfernen)",
     "preview": "Vorschau",
+    "image_viewer": "Bild",
+    "image_viewer_open_original": "Original öffnen",
     "logout": "Abmelden",
     "identify_nickserv": "Bei NickServ identifizieren",
     "password": "Passwort",

@@ -565,6 +565,8 @@
     "upload_link_copy_failed": "Could not copy the link.",
     "attachment_hint": "Attached media (Backspace to remove)",
     "preview": "Preview",
+    "image_viewer": "Image",
+    "image_viewer_open_original": "Open original",
     "logout": "Log out",
     "identify_nickserv": "Identify with NickServ",
     "password": "Password",

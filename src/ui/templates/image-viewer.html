@@ -1,0 +1,25 @@
+<!--
+    Image viewer: a chat image shown large over the chat (see handleChatImageClick in mixins/ui.js).
+    Closes with Escape, a click next to the image or the close button.
+-->
+<div x-show="imageViewer.url"
+     x-cloak
+     class="image-viewer-backdrop"
+     role="dialog"
+     aria-modal="true"
+     aria-label="{{ t('image_viewer') }}"
+     @click.self="closeImageViewer()"
+     @keydown.escape.window="imageViewer.url && closeImageViewer()">
+    <div class="image-viewer-toolbar">
+        <a class="image-viewer-action" :href="imageViewer.url" target="_blank" rel="noopener noreferrer"
+           title="{{ t('image_viewer_open_original') }}">
+            <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+        <button type="button" class="image-viewer-action" title="{{ t('close') }}" aria-label="{{ t('close') }}" @click="closeImageViewer()">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+    <template x-if="imageViewer.url">
+        <img class="image-viewer-image" :src="imageViewer.url" alt="" @click="closeImageViewer()">
+    </template>
+</div>
