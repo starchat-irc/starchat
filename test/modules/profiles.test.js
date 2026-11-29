@@ -184,6 +184,23 @@ test('own avatar and status are published after connect', async () => {
     assert.ok(sent.includes('METADATA * SET status :busy now'));
 });
 
+test('after connecting avatar and status are only set where the server has other values', async () => {
+    const { chat, sent } = await loggedInChat({
+        'GET chat/profile': json({ name: 'alice', avatar_url: 'https://home.example.org/me.png', status: 'coffee' }),
+    });
+    const own = chat.nickname;
+    chat.requestOwnMetadata();
+    assert.ok(sent.includes(`METADATA ${own} GET display-name pronouns color avatar status`));
+
+    // The profile is loaded before the answer: nothing is set yet
+    await chat.loadOwnAvatar();
+    assert.ok(!sent.some(line => line.startsWith('METADATA * SET')));
+
+    chat.handleMessage({ data: `:home.example.org 761 ${own} ${own} avatar * :https://home.example.org/me.png` });
+    chat.handleMessage({ data: `:home.example.org 761 ${own} ${own} status * :tea` });
+    assert.deepEqual(sent.filter(line => line.startsWith('METADATA * SET')), ['METADATA * SET status :coffee']);
+});
+
 test('saving the status calls the API and publishes the new value', async () => {
     const { chat, fetch, sent } = await loggedInChat({
         'PUT chat/profile/status': (init) => json({ status: JSON.parse(init.body).status }),

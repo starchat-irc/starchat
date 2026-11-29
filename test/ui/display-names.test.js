@@ -61,7 +61,7 @@ test('after connecting the key is subscribed and the own value is asked for', ()
     receive(':irc.test 001 me :Welcome');
 
     assert.ok(sent.includes('METADATA * SUB playing status display-name pronouns color'));
-    assert.ok(sent.includes('METADATA me GET display-name'));
+    assert.ok(sent.includes('METADATA me GET display-name pronouns color'));
 });
 
 test('a value on the server wins over the stored one', () => {

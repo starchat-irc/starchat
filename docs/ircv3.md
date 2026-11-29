@@ -21,15 +21,17 @@ StarChat requests these capabilities when the server offers them and falls back 
 | `draft/metadata-3`, `draft/metadata-2` | Avatars, status, display names (key `display-name`), pronouns (key `pronouns`), name colours (key `color`) and the voice chat a user is in (key `voice`). |
 | `draft/webpush`, `soju.im/webpush` | Push while no client is connected. Browsers need [`pushWorker`](options.md#push-notifications), apps the network feature `push`. |
 
+Some ircds limit how often a client may set its own metadata (e.g. Ergo default 10 times in 2 minutes, shared by all sessions of an account), and every SET counts, also one that changes nothing. After connecting StarChat therefore asks for all its own keys in one `METADATA <nick> GET` (not limited) and only sets the keys whose local value differs from the server's: avatar, status, now playing and the voice marker are set or removed, for display name, pronouns and colour the server's value wins (see below). A key without an answer after 10 seconds is set as before. A value that is the same as on the server or already on its way is not sent again. StarChat sends a refused own value again after the time the server names in `FAIL METADATA RATE_LIMITED` (or the older numeric `775`), up to three times per key, with the value current then.
+
 ### Display names
 
 StarChat reads and sets the key `display-name` from the [metadata key registry](https://ircv3.net/registry#channel-metadata). A display name is one line of at most 32 characters; control characters and invisible direction marks are dropped. It is shown in messages, the nick list, DMs and the profile card. The nick stays visible next to it in messages and in the profile card, and mentions, completion and commands keep using the nick.
 
-On connect the client asks the server for its own value first (`METADATA <nick> GET display-name`). A value there wins, so a name changed on another device is kept. Only when the server has none, the value stored on this device is published.
+On connect the client asks the server for its own value first, in the GET for all own keys. A value there wins, so a name changed on another device is kept. Only when the server has none, the value stored on this device is published.
 
 ### Pronouns and name colour
 
-StarChat reads and sets the keys `pronouns` and `color` from the [metadata key registry](https://ircv3.net/registry#user-metadata). Both work like the display name: on connect the client asks for its own values with one `METADATA <nick> GET pronouns color`, a value on the server wins, and only when the server has none the value stored on this device is published.
+StarChat reads and sets the keys `pronouns` and `color` from the [metadata key registry](https://ircv3.net/registry#user-metadata). Both work like the display name: on connect the client asks for its own values in the same GET, a value on the server wins, and only when the server has none the value stored on this device is published.
 
 Pronouns are one line of at most 40 characters and are shown as written in the profile card, below the name. They are not translated or parsed.
 

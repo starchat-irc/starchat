@@ -624,16 +624,16 @@ export function createChatComponent(options) {
         /**
          * Push the own now-playing state to the server. An empty state removes the key,
          * which also clears values left over from a session that ended without clearing it.
+         * Nothing is sent when the server has this state already.
          */
         syncOwnPlaying() {
-            if (!this.supportsMetadata || !this.canSendChat()) return;
-            this.sendRaw(this._ownPlaying ? `METADATA * SET playing :${this._ownPlaying}` : 'METADATA * SET playing');
+            this.setOwnMetadata('playing', this._ownPlaying);
         },
 
-        /** Publish the own avatar. Re-asserted on every connect, empty removes a stale key. */
+        /** Publish the own avatar (only when the server has another), empty removes a stale key. */
         syncOwnAvatar() {
             if (!this.supportsMetadata || !this.canSendChat()) return;
-            this.sendRaw(this.ownAvatarUrl ? `METADATA * SET avatar :${this.ownAvatarUrl}` : 'METADATA * SET avatar');
+            this.setOwnMetadata('avatar', this.ownAvatarUrl);
             this.setUserAvatar(this.nickname, this.ownAvatarUrl);
         },
 

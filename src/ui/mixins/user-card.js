@@ -65,11 +65,10 @@ export function userCardMixin() {
             if (status) this.setUserStatus(newNick, status);
         },
 
-        /** Publish the own status. Re-asserted on every connect, empty removes a stale key. */
+        /** Publish the own status (only when the server has another), empty removes a stale key. */
         syncOwnStatus() {
             this.setUserStatus(this.nickname, this.ownStatus);
-            if (!this.supportsMetadata || !this.canSendChat()) return;
-            this.sendRaw(this.ownStatus ? `METADATA * SET status :${this.ownStatus}` : 'METADATA * SET status');
+            this.setOwnMetadata('status', this.ownStatus);
         },
 
         // Card

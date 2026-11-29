@@ -26,6 +26,8 @@ The section of a released version is the text of its GitHub release, so it is wr
 - The "+" menu and other popups above the input bar had dark text on a dark background when the page around the chat does not use the dark Bootstrap theme.
 - The theme no longer styles the page around the chat, so `mountChat()` can render into a box of any page: no `body` rules any more (font and colours are set on the chat), the light theme rules only apply inside a chat in light mode, and on small screens the chat fills its element instead of the whole screen. Pages that relied on the theme for `body` should set height and margin themselves, like `web/index.html`.
 - Theming for now playing and typing
+- Own metadata (avatar, status, display name, pronouns, colour, now playing, voice) that the server refused with `FAIL METADATA RATE_LIMITED` is sent again after the time the server names. Before, only the older numeric 775 was retried, and the value was lost until the next change or connect. The refusal no longer shows up as an error in the server window.
+- Fewer metadata SETs after connecting, so Ergo's limit (10 in 2 minutes per account by default) is no longer hit on reconnects and with several devices. The client asks for all own keys in one GET and only sets those that differ from the server, instead of setting avatar, status, now playing and the voice marker again on every connect. A value already on the server or on its way is not sent twice.
 
 ## [0.1.1] - 2026-11-26
 

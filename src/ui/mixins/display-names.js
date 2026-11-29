@@ -80,20 +80,18 @@ export function displayNamesMixin() {
             return this.ownDisplayName;
         },
 
-        /** Publish the own value; empty removes the key on the server. */
+        /** Publish the own value (only when the server has another); empty removes the key. */
         publishOwnDisplayName() {
             this.setUserDisplayName(this.nickname, this.ownDisplayName);
-            if (!this.supportsMetadata || !this.canSendChat()) return;
-            this.sendRaw(this.ownDisplayName
-                ? `METADATA * SET ${DISPLAY_NAME_KEY} :${this.ownDisplayName}`
-                : `METADATA * SET ${DISPLAY_NAME_KEY}`);
+            this.setOwnMetadata(DISPLAY_NAME_KEY, this.ownDisplayName);
         },
 
-        /** After connecting: ask the server first, the answer decides (ownDisplayNameChanged). */
+        /**
+         * After connecting the server's value decides (ownDisplayNameChanged). The handler asks
+         * for it together with the other own keys (requestOwnMetadata).
+         */
         checkOwnDisplayName() {
-            if (!this.supportsMetadata || !this.canSendChat()) return;
             this._ownDisplayNameCheck = true;
-            this.sendRaw(`METADATA ${this.nickname} GET ${DISPLAY_NAME_KEY}`);
         },
 
         /**

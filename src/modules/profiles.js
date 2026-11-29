@@ -79,8 +79,12 @@ export function profilesMixin() {
                 const data = await response.json();
                 this.ownAvatarUrl = data.avatar_url || '';
                 this.ownStatus = normalizeStatus(data.status);
-                this.syncOwnAvatar();
-                this.syncOwnStatus();
+                this.setUserAvatar(this.nickname, this.ownAvatarUrl);
+                this.setUserStatus(this.nickname, this.ownStatus);
+                // Published once the server's values are known, and only where they differ
+                this._ownProfileLoaded = true;
+                this.reconcileOwnMetadata('avatar');
+                this.reconcileOwnMetadata('status');
             } catch (error) {
                 console.warn('Could not load own profile:', error);
             }

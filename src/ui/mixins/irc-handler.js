@@ -51,6 +51,22 @@ const LOBBY_SETTLE_TIMEOUT_MS = 8000;
 const METADATA_RETRY_LIMIT = 3;
 /** A refusal this long after the last retry counts as a new problem, not as the same one. */
 const METADATA_RETRY_RESET_MS = 5 * 60 * 1000;
+/** How long the own values asked for after connecting may take before they count as unknown. */
+const OWN_METADATA_CHECK_TIMEOUT_MS = 10000;
+
+/**
+ * Own keys where the local value is the truth. After connecting they are compared with the
+ * server's answer and only set when they differ: Ergo limits SETs (10 in 2 minutes by
+ * default, shared by all sessions of an account), also SETs that change nothing.
+ * Display name, pronouns and colour are the other way round: a value on the server wins.
+ */
+const OWN_METADATA_RECONCILE = {
+    avatar: chat => chat._ownProfileLoaded && chat.syncOwnAvatar(),
+    status: chat => chat._ownProfileLoaded && chat.syncOwnStatus(),
+    playing: chat => chat.publishesNowPlaying && chat.syncOwnPlaying(),
+    voice: chat => chat.syncOwnVoice?.(),
+};
+
 /** Own keys whose rate-limited SET is redone with the current value, not the one that was refused. */
 const OWN_METADATA_SYNC = {
     avatar: 'syncOwnAvatar', status: 'syncOwnStatus', playing: 'syncOwnPlaying', voice: 'syncOwnVoice',
@@ -59,6 +75,13 @@ const OWN_METADATA_SYNC = {
 };
 
 function applyUserMetadata(chat, nick, key, rawValue) {
+    const isOwn = sameNick(nick, chat.nickname);
+    const wasAsked = isOwn && chat.noteOwnMetadata(key, rawValue);
+    applyMetadataValue(chat, nick, key, rawValue);
+    if (wasAsked) chat.reconcileOwnMetadata(key);
+}
+
+function applyMetadataValue(chat, nick, key, rawValue) {
     if (key === 'avatar') {
         chat.setUserAvatar(nick, rawValue);
     } else if (key === 'status') {
@@ -193,13 +216,11 @@ const COMMAND_HANDLERS = {
             this.requestReadMarker(nick);
         });
         if (this.supportsMetadata) {
-            // Only apps with a player publish now-playing. Re-assert (or clear) it on every connect.
-            if (this.publishesNowPlaying) this.syncOwnPlaying();
+            // One GET for all own keys (not rate-limited), the answers decide what is set:
+            // always-on keeps metadata across reconnects, so most values are still there
+            this._ownProfileLoaded = false;
+            this.requestOwnMetadata();
             this.loadOwnAvatar?.();
-            // Re-assert (or clear a stale) voice marker: always-on keeps metadata across reconnects
-            this.syncOwnVoice?.();
-            this.checkOwnDisplayName();
-            this.checkOwnProfileMetadata();
         }
         this.flushOutgoingQueue();
         // Onboarding: ask once per account whether the nick should stay online
@@ -593,14 +614,7 @@ const COMMAND_HANDLERS = {
         if (!target || !subcommand) return;
         const delay = Number.isNaN(retryAfter) ? METADATA_SYNC_DEFAULT_DELAY : retryAfter;
 
-        const ownKey = (params[0] || '').toLowerCase();
-        const isOwnSet = (subcommand === 'SET' || subcommand === 'CLEAR')
-            && (target === '*' || sameNick(target, this.nickname)) && OWN_METADATA_SYNC[ownKey];
-        if (isOwnSet) {
-            // The value may have changed meanwhile: publish the current one, not the refused one
-            this.scheduleMetadataRetry(`SET ${ownKey}`, delay, () => this[OWN_METADATA_SYNC[ownKey]]?.());
-            return;
-        }
+        if ((subcommand === 'SET' || subcommand === 'CLEAR') && this.retryOwnMetadataSet(target, params[0], delay)) return;
         const last = params.length ? params[params.length - 1] : null;
         const needsTrailing = last !== null && (last === '' || last.includes(' ') || last.startsWith(':'));
         const middle = needsTrailing ? params.slice(0, -1) : params;
@@ -664,6 +678,11 @@ export function ircHandlerMixin() {
         _metadataSyncQueue: [],
         _metadataSyncTimer: null,
         _metadataRetries: new Map(),
+        _ownMetadataOnServer: new Map(),
+        _ownMetadataInFlight: new Map(),
+        _ownMetadataPending: new Set(),
+        _ownMetadataCheckTimer: null,
+        _ownProfileLoaded: false,
         _lobbyJoinDeferred: false,
         _lobbySettled: false,
 
@@ -771,6 +790,101 @@ export function ircHandlerMixin() {
             this._metadataRetries.set(retryKey, entry);
         },
 
+        // Own metadata: what the server has, so values are only set when they differ
+
+        /** Own keys asked for after connecting: those this client publishes. */
+        ownMetadataKeys() {
+            return [
+                DISPLAY_NAME_KEY, PRONOUNS_KEY, COLOR_KEY,
+                ...(this.publishesNowPlaying ? ['playing'] : []),
+                ...(this.canUseProfiles?.() ? ['avatar', 'status'] : []),
+                ...(this.hasFeature('voice') ? ['voice'] : []),
+            ];
+        },
+
+        /**
+         * After connecting: forget what was known of the server, ask for all own keys in one
+         * GET. Keys without an answer after OWN_METADATA_CHECK_TIMEOUT_MS count as unknown
+         * and are set as before.
+         */
+        requestOwnMetadata() {
+            this._ownMetadataOnServer = new Map();
+            this._ownMetadataInFlight = new Map();
+            clearTimeout(this._ownMetadataCheckTimer);
+            this._ownMetadataPending = new Set();
+            if (!this.supportsMetadata || !this.canSendChat()) return;
+
+            const keys = this.ownMetadataKeys();
+            this._ownMetadataPending = new Set(keys);
+            this.checkOwnDisplayName();
+            this.checkOwnProfileMetadata();
+            this.sendRaw(`METADATA ${this.nickname} GET ${keys.join(' ')}`);
+            this._ownMetadataCheckTimer = setTimeout(() => {
+                const unanswered = [...this._ownMetadataPending];
+                this._ownMetadataPending.clear();
+                unanswered.forEach(key => this.reconcileOwnMetadata(key));
+            }, OWN_METADATA_CHECK_TIMEOUT_MS);
+        },
+
+        /**
+         * The server reported an own value (answer, echo of an own SET, change by another
+         * session). Returns true when it answers the GET after connecting.
+         */
+        noteOwnMetadata(key, value) {
+            this._ownMetadataOnServer.set(key, value || '');
+            this._ownMetadataInFlight.delete(key);
+            return this._ownMetadataPending.delete(key);
+        },
+
+        /** Bring a local-truth key in line with the server, unless its answer is still due. */
+        reconcileOwnMetadata(key) {
+            if (this._ownMetadataPending.has(key)) return;
+            OWN_METADATA_RECONCILE[key]?.(this);
+        },
+
+        /**
+         * Set (value '' removes) an own key, but only when the server does not have that value
+         * already and the same value is not on its way. force sends anyway (closing the page,
+         * a marker another session just changed). Returns true when a SET was sent.
+         */
+        setOwnMetadata(key, value, { force = false } = {}) {
+            if (!this.supportsMetadata || !this.canSendChat()) return false;
+            const text = value || '';
+            if (!force) {
+                if (this._ownMetadataOnServer.has(key) && this._ownMetadataOnServer.get(key) === text) return false;
+                if (this._ownMetadataInFlight.get(key) === text) return false;
+            }
+            this._ownMetadataInFlight.set(key, text);
+            this.sendRaw(text ? `METADATA * SET ${key} :${text}` : `METADATA * SET ${key}`);
+            return true;
+        },
+
+        /**
+         * A rate-limited SET of an own key is sent again after the delay, with the value
+         * current then rather than the refused one (it may have changed meanwhile).
+         * False for keys that are not published from here: those are not retried.
+         */
+        retryOwnMetadataSet(target, key, delaySeconds) {
+            const ownKey = String(key || '').toLowerCase();
+            if (!OWN_METADATA_SYNC[ownKey] || !(target === '*' || sameNick(target, this.nickname))) return false;
+            // Not on its way any more: the retry must not be skipped as a duplicate
+            this._ownMetadataInFlight.delete(ownKey);
+            this.scheduleMetadataRetry(`SET ${ownKey}`, delaySeconds, () => this[OWN_METADATA_SYNC[ownKey]]?.());
+            return true;
+        },
+
+        /**
+         * FAIL METADATA RATE_LIMITED <target> <key> [<retry seconds>] :<text>, the form of the
+         * current spec and Ergo (older servers send numeric 775). True when it was handled.
+         */
+        handleMetadataRateLimit(msg) {
+            if (msg.command !== 'FAIL' || msg.params[0] !== 'METADATA' || msg.params[1] !== 'RATE_LIMITED') return false;
+            // The last parameter is the description, a retry time only comes before it
+            const retryAfter = msg.params.length > 5 ? parseInt(msg.params[4], 10) : NaN;
+            const delay = Number.isNaN(retryAfter) || retryAfter < 0 ? METADATA_SYNC_DEFAULT_DELAY : retryAfter;
+            return this.retryOwnMetadataSet(msg.params[2] || '', msg.params[3], delay);
+        },
+
         /** New connection: pending retries belong to the old one. */
         resetMetadataRetries() {
             this._metadataRetries.forEach((entry) => clearTimeout(entry.timer));
@@ -808,6 +922,8 @@ export function ircHandlerMixin() {
 
             // Clearing an unset key is expected: own metadata is re-asserted on every connect
             if (msg.command === 'FAIL' && msg.params[0] === 'METADATA' && msg.params[1] === 'KEY_NOT_SET') return;
+            // A refused own SET is sent again later, so it is no error for the server window
+            if (this.handleMetadataRateLimit(msg)) return;
 
             // Metadata changes of others (avatar, status, now playing) are not for the server window.
             // Real errors (FAIL METADATA ...) still show up there.

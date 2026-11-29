@@ -162,27 +162,23 @@ export function profileMetadataMixin() {
             return nearestSwatchHue(hueOfColor(this.ownColor), this.nickColorHues, tolerance);
         },
 
+        /** Publish (only when the server has another value); empty removes the key. */
         publishOwnPronouns() {
             this.setUserPronouns(this.nickname, this.ownPronouns);
-            this._publishOwnMetadata(PRONOUNS_KEY, this.ownPronouns);
+            this.setOwnMetadata(PRONOUNS_KEY, this.ownPronouns);
         },
 
         publishOwnColor() {
             this.setUserColor(this.nickname, this.ownColor);
-            this._publishOwnMetadata(COLOR_KEY, this.ownColor);
+            this.setOwnMetadata(COLOR_KEY, this.ownColor);
         },
 
-        /** Empty removes the key on the server. */
-        _publishOwnMetadata(key, value) {
-            if (!this.supportsMetadata || !this.canSendChat()) return;
-            this.sendRaw(value ? `METADATA * SET ${key} :${value}` : `METADATA * SET ${key}`);
-        },
-
-        /** After connecting: ask the server first, its answer decides (ownProfileMetadataChanged). */
+        /**
+         * After connecting the server's values decide (ownProfileMetadataChanged). The handler
+         * asks for them together with the other own keys (requestOwnMetadata).
+         */
         checkOwnProfileMetadata() {
-            if (!this.supportsMetadata || !this.canSendChat()) return;
             this._ownMetadataChecks = new Set([PRONOUNS_KEY, COLOR_KEY]);
-            this.sendRaw(`METADATA ${this.nickname} GET ${PRONOUNS_KEY} ${COLOR_KEY}`);
         },
 
         /**

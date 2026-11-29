@@ -335,12 +335,15 @@ export function voiceMixin() {
 
         // IRC metadata
 
-        /** Publishes (or clears) the own voice channel; re-asserted on every connect. */
-        syncOwnVoice() {
+        /**
+         * Publishes (or clears) the own voice channel, only when the server has another one.
+         * force sends it anyway.
+         */
+        syncOwnVoice({ force = false } = {}) {
             if (!this.supportsMetadata || !this.hasFeature('voice') || !this.canSendChat?.()) return;
             // Calls are private: only channel voice chats are announced
             const channel = this.voice.state !== 'idle' && this.voice.kind === 'channel' ? this.voice.channel : '';
-            this.sendRaw(channel ? `METADATA * SET ${VOICE_METADATA_KEY} :${channel}` : `METADATA * SET ${VOICE_METADATA_KEY}`);
+            this.setOwnMetadata(VOICE_METADATA_KEY, channel, { force });
             if (this.nickname) this.activeUsers?.setVoice?.(this.nickname, channel);
         },
 
@@ -359,13 +362,14 @@ export function voiceMixin() {
             reassertTimes = reassertTimes.filter(time => now - time < 60000);
             if (reassertTimes.length >= VOICE_REASSERT_LIMIT) return;
             reassertTimes.push(now);
-            this.syncOwnVoice();
+            // The server just reported another marker, so this SET is needed
+            this.syncOwnVoice({ force: true });
         },
 
         /** Closing the page: clear the marker before QUIT (always-on keeps metadata). */
         voicePageHide() {
             if (this.voice.state === 'idle') return;
-            if (this.supportsMetadata && this.canSendChat?.()) this.sendRaw(`METADATA * SET ${VOICE_METADATA_KEY}`);
+            if (this.supportsMetadata && this.canSendChat?.()) this.setOwnMetadata(VOICE_METADATA_KEY, '', { force: true });
         },
 
         userInVoice(user, channel = this.currentChannel) {
