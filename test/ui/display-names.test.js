@@ -60,7 +60,7 @@ test('after connecting the key is subscribed and the own value is asked for', ()
     const { sent, receive } = createTestChat({ state: { supportsMetadata: true } });
     receive(':irc.test 001 me :Welcome');
 
-    assert.ok(sent.includes('METADATA * SUB playing status display-name'));
+    assert.ok(sent.includes('METADATA * SUB playing status display-name pronouns color'));
     assert.ok(sent.includes('METADATA me GET display-name'));
 });
 

@@ -5,9 +5,10 @@
  */
 import { SCOPE, settingsRegistry } from './registry.js';
 import { HIGHLIGHT_WORDS_LIMIT } from '../../core/formatting.js';
-import { AUTOJOIN_CHANNELS_LIMIT, IGNORE_LIST_LIMIT, QUIT_MESSAGE_MAX_LENGTH, normalizeNickList } from '../mixins/preferences.js';
+import { AUTOJOIN_CHANNELS_LIMIT, IGNORE_LIST_LIMIT, NICK_COLOR_HUES, QUIT_MESSAGE_MAX_LENGTH, normalizeNickList } from '../mixins/preferences.js';
 import { NOTIFICATION_SOUNDS } from '../notification-sound.js';
 import { DISPLAY_NAME_MAX_LENGTH } from '../mixins/display-names.js';
+import { PRONOUNS_MAX_LENGTH } from '../mixins/profile-metadata.js';
 
 /** Settings the desktop shell keeps. The mobile shell has none of them (theme follows the system). */
 const desktop = env => env.shell === 'desktop';
@@ -248,6 +249,37 @@ export function registerBuiltinSettings(registry = settingsRegistry) {
         keywords: ['display name', 'anzeigename', 'name', 'nick', 'nickname', 'spitzname'],
         get: chat => chat.ownDisplayName,
         set: (chat, value) => chat.changeOwnDisplayName(value),
+    });
+    registry.registerSetting({
+        id: 'chat.pronouns',
+        section: 'chat',
+        type: 'text',
+        scope: SCOPE.Connection,
+        order: 6,
+        label: 'pronouns',
+        hint: 'pronouns_hint',
+        placeholder: 'pronouns_placeholder',
+        maxLength: PRONOUNS_MAX_LENGTH,
+        keywords: ['pronouns', 'pronomen', 'profil', 'profile'],
+        get: chat => chat.ownPronouns,
+        set: (chat, value) => chat.changeOwnPronouns(value),
+    });
+    registry.registerSetting({
+        id: 'chat.ownColor',
+        section: 'chat',
+        type: 'select',
+        scope: SCOPE.Connection,
+        order: 7,
+        label: 'nick_color_own',
+        hint: 'nick_color_own_hint',
+        options: [
+            { value: 'auto', label: 'nick_color_reset' },
+            ...NICK_COLOR_HUES.map(hue => ({ value: String(hue), label: `nick_color_hue_${hue}` })),
+        ],
+        keywords: ['color', 'colour', 'farbe', 'namensfarbe', 'nick', 'name'],
+        // A colour set elsewhere (/color, another client) shows as the nearest swatch
+        get: chat => String(chat.ownColorSwatchHue(180) ?? 'auto'),
+        set: (chat, value) => chat.changeOwnColorHue(value === 'auto' ? null : Number(value)),
     });
 
     // Media (desktop)

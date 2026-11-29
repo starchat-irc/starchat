@@ -1,7 +1,7 @@
 /**
  * Preferences Mixin
  * Personal lists of a connection: highlight words, ignored users, notification levels,
- * quit message, own display name, nick colours, autojoin channels and lobbies the user left.
+ * quit message, own display name, pronouns and colour, nick colours, autojoin channels and lobbies the user left.
  *
  * Stored in localStorage per storage scope (one scope per connection). A feature module
  * can sync them with an account: it implements markAccountSettingChanged(key), which is
@@ -10,6 +10,7 @@
 import { isHighlighted, normalizeHighlightWords } from '../../core/formatting.js';
 import { DEFAULT_QUIT_MESSAGE } from '../../core/websocket.js';
 import { normalizeDisplayName } from './display-names.js';
+import { normalizeColor, normalizePronouns } from './profile-metadata.js';
 
 export const IGNORE_LIST_LIMIT = 100;
 const NICK_MAX_LENGTH = 64;
@@ -20,6 +21,8 @@ export const PREFERENCE_KEYS = {
     channelNotifications: 'chat.channelNotifications',
     quitMessage: 'chat.quitMessage',
     displayName: 'chat.displayName',
+    pronouns: 'chat.pronouns',
+    ownColor: 'chat.ownColor',
     nickColors: 'chat.nickColors',
     leftLobbies: 'chat.leftLobbies',
     autojoinChannels: 'chat.autojoinChannels',
@@ -156,11 +159,23 @@ function readStoredQuitMessage(scope) {
     }
 }
 
-function readStoredDisplayName(scope) {
+/** A plain string (not JSON) of a connection, normalized; '' when missing or unreadable. */
+function readStoredText(baseKey, scope, normalize) {
     try {
-        return normalizeDisplayName(localStorage.getItem(connectionStorageKey(PREFERENCE_KEYS.displayName, scope)) || '');
+        return normalize(localStorage.getItem(connectionStorageKey(baseKey, scope)) || '');
     } catch {
         return '';
+    }
+}
+
+/** Store a plain string of a connection, '' removes it. */
+function writeStoredText(baseKey, scope, value) {
+    try {
+        const key = connectionStorageKey(baseKey, scope);
+        if (value) localStorage.setItem(key, value);
+        else localStorage.removeItem(key);
+    } catch {
+        // storage unavailable: keep it for this session
     }
 }
 
@@ -171,7 +186,9 @@ export function readStoredPreferences(scope = '') {
         ignoredUsers: readStored(PREFERENCE_KEYS.ignoredUsers, scope, [], normalizeNickList),
         channelNotifications: readStored(PREFERENCE_KEYS.channelNotifications, scope, {}, normalizeChannelNotifications),
         quitMessage: readStoredQuitMessage(scope),
-        ownDisplayName: readStoredDisplayName(scope),
+        ownDisplayName: readStoredText(PREFERENCE_KEYS.displayName, scope, normalizeDisplayName),
+        ownPronouns: readStoredText(PREFERENCE_KEYS.pronouns, scope, normalizePronouns),
+        ownColor: readStoredText(PREFERENCE_KEYS.ownColor, scope, normalizeColor),
         nickColors: readStored(PREFERENCE_KEYS.nickColors, scope, {}, normalizeNickColors),
         leftLobbies: readStored(PREFERENCE_KEYS.leftLobbies, scope, [], normalizeLeftLobbies),
         autojoinChannels: readStored(PREFERENCE_KEYS.autojoinChannels, scope, [], normalizeAutojoinChannels),
@@ -304,13 +321,21 @@ export function preferencesMixin({ storageScope = '', defaultQuitMessage = '' } 
         /** Store the own display name of this connection. Publishing is up to the caller. */
         setOwnDisplayName(text) {
             this.ownDisplayName = normalizeDisplayName(text);
-            try {
-                const key = connectionStorageKey(PREFERENCE_KEYS.displayName, this.storageScope);
-                if (this.ownDisplayName) localStorage.setItem(key, this.ownDisplayName);
-                else localStorage.removeItem(key);
-            } catch {
-                // storage unavailable: keep it for this session
-            }
+            writeStoredText(PREFERENCE_KEYS.displayName, this.storageScope, this.ownDisplayName);
+        },
+
+        // Pronouns and colour (published as metadata, see profile-metadata.js)
+
+        /** Store the own pronouns of this connection. Publishing is up to the caller. */
+        setOwnPronouns(text) {
+            this.ownPronouns = normalizePronouns(text);
+            writeStoredText(PREFERENCE_KEYS.pronouns, this.storageScope, this.ownPronouns);
+        },
+
+        /** Store the own colour ("#rrggbb") of this connection. Publishing is up to the caller. */
+        setOwnColor(value) {
+            this.ownColor = normalizeColor(value);
+            writeStoredText(PREFERENCE_KEYS.ownColor, this.storageScope, this.ownColor);
         },
 
         // Nick colours

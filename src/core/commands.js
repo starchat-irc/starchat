@@ -73,6 +73,28 @@ const commands = {
         const name = ctx.changeOwnDisplayName(args.join(' '));
         ctx.updateStatus(name ? `${ctx.t('display_name_set')} ${name}` : ctx.t('display_name_cleared'));
     },
+    /** /pronouns <text> sets the pronouns shown in the profile card, without text they are removed. */
+    pronouns: (args, ctx) => {
+        if (!ctx.supportsMetadata) {
+            ctx.updateStatus(ctx.t('profile_metadata_unsupported'));
+            return;
+        }
+        const pronouns = ctx.changeOwnPronouns(args.join(' '));
+        ctx.updateStatus(pronouns ? `${ctx.t('pronouns_set')} ${pronouns}` : ctx.t('pronouns_cleared'));
+    },
+    /** /color <#rrggbb> sets the colour others see the own name in, without a colour it is removed. */
+    color: (args, ctx) => {
+        if (!ctx.supportsMetadata) {
+            ctx.updateStatus(ctx.t('profile_metadata_unsupported'));
+            return;
+        }
+        const color = ctx.changeOwnColor(args[0] || '');
+        if (color === null) {
+            ctx.updateStatus(ctx.t('nick_color_invalid'));
+            return;
+        }
+        ctx.updateStatus(color ? `${ctx.t('nick_color_set')} ${color}` : ctx.t('nick_color_cleared'));
+    },
     me: (args, ctx) => {
         if (!requireChatTarget(ctx)) return;
         ctx.sendOwnMessage(ctx.currentChannel, args.join(' '), { isAction: true });

@@ -13,6 +13,7 @@ import { saslBearer, saslPlain } from '../core/irc-protocol.js';
 import { botsMixin } from './mixins/bots.js';
 import { directMessagesMixin } from './mixins/direct-messages.js';
 import { displayNamesMixin } from './mixins/display-names.js';
+import { profileMetadataMixin } from './mixins/profile-metadata.js';
 import { channelManagementMixin } from './mixins/channel-management.js';
 import { completionMixin } from './mixins/completion.js';
 import { draftsMixin } from './mixins/drafts.js';
@@ -303,6 +304,7 @@ export function createChatComponent(options) {
         ...directMessagesMixin(),
         ...userCardMixin(),
         ...displayNamesMixin(),
+        ...profileMetadataMixin(),
         ...channelListMixin(),
         ...networkLinksMixin(),
         ...settingsMixin({ defaultTheme }),

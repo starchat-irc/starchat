@@ -18,7 +18,7 @@ StarChat requests these capabilities when the server offers them and falls back 
 | `draft/message-redaction` | Deleting messages. |
 | `draft/multiline` | Messages with several lines. |
 | `draft/read-marker` | Read position shared across sessions. |
-| `draft/metadata-3`, `draft/metadata-2` | Avatars, status, display names (key `display-name`) and the voice chat a user is in (key `voice`). |
+| `draft/metadata-3`, `draft/metadata-2` | Avatars, status, display names (key `display-name`), pronouns (key `pronouns`), name colours (key `color`) and the voice chat a user is in (key `voice`). |
 | `draft/webpush`, `soju.im/webpush` | Push while no client is connected. Browsers need [`pushWorker`](options.md#push-notifications), apps the network feature `push`. |
 
 ### Display names
@@ -26,6 +26,14 @@ StarChat requests these capabilities when the server offers them and falls back 
 StarChat reads and sets the key `display-name` from the [metadata key registry](https://ircv3.net/registry#channel-metadata). A display name is one line of at most 32 characters; control characters and invisible direction marks are dropped. It is shown in messages, the nick list, DMs and the profile card. The nick stays visible next to it in messages and in the profile card, and mentions, completion and commands keep using the nick.
 
 On connect the client asks the server for its own value first (`METADATA <nick> GET display-name`). A value there wins, so a name changed on another device is kept. Only when the server has none, the value stored on this device is published.
+
+### Pronouns and name colour
+
+StarChat reads and sets the keys `pronouns` and `color` from the [metadata key registry](https://ircv3.net/registry#user-metadata). Both work like the display name: on connect the client asks for its own values with one `METADATA <nick> GET pronouns color`, a value on the server wins, and only when the server has none the value stored on this device is published.
+
+Pronouns are one line of at most 40 characters and are shown as written in the profile card, below the name. They are not translated or parsed.
+
+A colour is `#rrggbb` (`#rgb` is accepted and expanded). StarChat only takes its hue: the theme keeps choosing saturation and lightness, so every name stays readable in dark and light mode. A grey has no hue and is ignored. A colour the viewer picked for a nick in its profile card wins over the published one. In the nick list a chosen colour (picked or published) replaces the role colour of the name and its role symbol. On the own profile card and under Settings → Chat the swatches publish the colour; StarChat sends the swatch hue as `#rrggbb` at 70 % saturation and 45 % lightness.
 
 ## Client tags
 

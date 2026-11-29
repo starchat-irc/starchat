@@ -15,6 +15,7 @@ The section of a released version is the text of its GitHub release, so it is wr
 - `mountChat({ channels })`: channels the page asks for, e.g. from an invite link. The first one is shown instead of the remembered start channel or the last active channel of the account, and the login dialog shows the invitation.
 - Editions of the desktop and mobile app can run their own start script before the chat starts (`chat.startScript` in `edition.json`), for example to migrate settings of an older app stored under other keys. See the desktop docs, section Start script.
 - Suppoert for display names (IRCv3 metadata key `display-name`). Set your own with `/displayname`, in your own profile card or under Settings -> Chat. Messages, the nick list, DMs and the profile card show them, with the nick still visible next to the name in messages and the profile card.
+- Pronouns and name colour (IRCv3 metadata keys `pronouns` and `color`). Set your own with `/pronouns` and `/color`, in your own profile card or under Settings -> Chat. Pronouns are shown in the profile card. A colour sets the hue of the name in messages, the profile card and the nick list; a colour you picked for someone yourself still wins.
 - Clicking an image in the chat shows it enlarged over the chat instead of opening a new window. Ctrl/Shift click or the middle mouse button still open it in a new tab, and the viewer has a link to the original.
 - Network icon (IRCv3 draft, ISUPPORT `draft/ICON`): the server window button in the side rail shows the icon of the network when the server sends one.
 

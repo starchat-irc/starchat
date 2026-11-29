@@ -1461,6 +1461,7 @@ img.chat-media:not(.youtube-thumbnail) { cursor: zoom-in; }
 .profile-card-body { padding: .625rem .875rem .875rem; }
 .profile-card-name { font-size: 1.25rem; font-weight: 700; line-height: 1.2; word-break: break-word; }
 .profile-card-nick { color: var(--chat-text-muted); font-size: .875rem; word-break: break-word; }
+.profile-card-pronouns { color: var(--chat-text-muted); font-size: .8125rem; word-break: break-word; }
 .profile-card-sub { color: var(--chat-text-muted); font-size: .8125rem; margin-bottom: .5rem; }
 .profile-card-display-name { margin-bottom: .5rem; }
 .profile-card-custom-status { margin-bottom: .5rem; color: var(--chat-text); font-size: .875rem; word-break: break-word; }

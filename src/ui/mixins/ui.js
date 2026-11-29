@@ -61,10 +61,11 @@ export function uiMixin() {
         /** Image shown large over the chat, url '' when closed */
         imageViewer: { url: '' },
 
-        // Nick colours: the user's own choice or a hue from a hash. Lightness comes from the theme.
+        // Nick colours: the viewer's choice, the colour the user published (metadata "color")
+        // or a hue from a hash. Lightness comes from the theme.
 
         nickHueOf(nick) {
-            return this.customNickHue?.(nick) ?? nickHue(nick);
+            return this.customNickHue?.(nick) ?? this.metadataNickHue?.(nick) ?? nickHue(nick);
         },
 
         getNickColor(nick) {

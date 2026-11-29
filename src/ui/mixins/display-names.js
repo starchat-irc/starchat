@@ -12,13 +12,20 @@
 export const DISPLAY_NAME_KEY = 'display-name';
 export const DISPLAY_NAME_MAX_LENGTH = 32;
 
-/** One line of plain text: control characters and invisible direction marks are dropped. */
-export function normalizeDisplayName(value) {
+/**
+ * One line of plain text of at most maxLength characters: control characters and
+ * invisible direction marks are dropped.
+ */
+export function normalizeOneLine(value, maxLength) {
     const text = String(value ?? '')
         .replace(/[\u0000-\u001F\u007F​-‏‪-‮⁦-⁩﻿]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-    return Array.from(text).slice(0, DISPLAY_NAME_MAX_LENGTH).join('').trim();
+    return Array.from(text).slice(0, maxLength).join('').trim();
+}
+
+export function normalizeDisplayName(value) {
+    return normalizeOneLine(value, DISPLAY_NAME_MAX_LENGTH);
 }
 
 function lower(nick) {

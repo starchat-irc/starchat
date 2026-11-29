@@ -12,6 +12,8 @@ Commands start with `/` in the input field. Anything not listed here can be sent
 | `/me <text>` | Action message. |
 | `/nick <newnick>` | Change your nick. |
 | `/displayname [name]` | Set your display name. Without a name it is removed. Needs `draft/metadata-3` on the server. |
+| `/pronouns [text]` | Set the pronouns shown in your profile card. Without text they are removed. Needs `draft/metadata-3` on the server. |
+| `/color [#rrggbb]` | Set the colour others see your name in. Without a colour it is removed. Needs `draft/metadata-3` on the server. |
 | `/away [message]` | Mark yourself as away. |
 | `/back` | Remove the away mark. |
 | `/whois <nick>` | Show information about a user. |

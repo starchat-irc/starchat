@@ -12,6 +12,7 @@ import { parseIrcLine } from '../../core/irc-parser.js';
 import { isServiceNick } from '../../core/services.js';
 import { SERVER_WINDOW } from './server-window.js';
 import { DISPLAY_NAME_KEY } from './display-names.js';
+import { COLOR_KEY, PRONOUNS_KEY } from './profile-metadata.js';
 
 /** Numerics that are too noisy for the server window (automatic NAMES/WHO/list refreshes). */
 // Metadata replies (760–774: values, subscriptions, sync) are handled by the chat itself. Avatars,
@@ -54,6 +55,7 @@ const METADATA_RETRY_RESET_MS = 5 * 60 * 1000;
 const OWN_METADATA_SYNC = {
     avatar: 'syncOwnAvatar', status: 'syncOwnStatus', playing: 'syncOwnPlaying', voice: 'syncOwnVoice',
     [DISPLAY_NAME_KEY]: 'publishOwnDisplayName',
+    [PRONOUNS_KEY]: 'publishOwnPronouns', [COLOR_KEY]: 'publishOwnColor',
 };
 
 function applyUserMetadata(chat, nick, key, rawValue) {
@@ -70,6 +72,9 @@ function applyUserMetadata(chat, nick, key, rawValue) {
     } else if (key === DISPLAY_NAME_KEY) {
         chat.setUserDisplayName(nick, rawValue);
         if (sameNick(nick, chat.nickname)) chat.ownDisplayNameChanged(rawValue);
+    } else if (key === PRONOUNS_KEY || key === COLOR_KEY) {
+        key === PRONOUNS_KEY ? chat.setUserPronouns(nick, rawValue) : chat.setUserColor(nick, rawValue);
+        if (sameNick(nick, chat.nickname)) chat.ownProfileMetadataChanged(key, rawValue);
     }
 }
 
@@ -194,6 +199,7 @@ const COMMAND_HANDLERS = {
             // Re-assert (or clear a stale) voice marker: always-on keeps metadata across reconnects
             this.syncOwnVoice?.();
             this.checkOwnDisplayName();
+            this.checkOwnProfileMetadata();
         }
         this.flushOutgoingQueue();
         // Onboarding: ask once per account whether the nick should stay online
@@ -534,6 +540,7 @@ const COMMAND_HANDLERS = {
         this.renameUserAvatar(oldName, newName);
         this.renameUserStatus?.(oldName, newName);
         this.renameUserDisplayName(oldName, newName);
+        this.renameUserProfileMetadata(oldName, newName);
         if (sameNick(oldName, this.nickname)) {
             this.nickname = newName;
             this.updateStatus(`Nickname changed to ${newName}`);
@@ -666,7 +673,7 @@ export function ircHandlerMixin() {
          */
         metadataKeys() {
             return [
-                'playing', 'status', DISPLAY_NAME_KEY,
+                'playing', 'status', DISPLAY_NAME_KEY, PRONOUNS_KEY, COLOR_KEY,
                 ...(this.hasFeature('profiles') ? ['avatar'] : []),
                 ...(this.hasFeature('voice') ? ['voice'] : []),
             ];

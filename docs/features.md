@@ -14,6 +14,7 @@ Where a capability is named, the server has to offer it. See [IRCv3 support](irc
 - Read position shared across sessions (`draft/read-marker`)
 - Avatars and status from other clients (`draft/metadata-3`)
 - Display names: set your own with `/displayname`, in your profile card or under Settings → Chat, and see those of others. The nick stays visible next to them (`draft/metadata-3`, key `display-name`)
+- Pronouns and name colour: set your own with `/pronouns` and `/color`, in your profile card or under Settings → Chat. Pronouns show in the profile card, the colour sets the hue of your name for others (`draft/metadata-3`, keys `pronouns` and `color`)
 - Browser push for logged-in accounts (`draft/webpush`, needs the [`pushWorker`](options.md#push-notifications) option)
 - Highlights, ignore list, nick colors, autojoin, drafts, search, [commands and shortcuts](commands.md)
 - Light and dark theme, English and German

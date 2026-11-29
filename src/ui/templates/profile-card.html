@@ -33,6 +33,7 @@
         <div class="profile-card-nick" x-show="displayName(selectedUser)">
             <i class="bi bi-at"></i><span x-text="selectedUser"></span>
         </div>
+        <div class="profile-card-pronouns" x-show="pronouns(selectedUser)" x-text="pronouns(selectedUser)"></div>
         <div class="profile-card-sub">
             <template x-if="profileCard.account">
                 <span><i class="bi bi-person-check"></i> <span x-text="profileCard.account"></span></span>
@@ -106,28 +107,45 @@
             </form>
         </template>
 
-        <!-- Own colour for this nick (like mIRC/KVIrc), only this user sees it -->
+        <!-- Own pronouns: published like the display name -->
+        <template x-if="isOwnProfileCard() && supportsMetadata">
+            <form class="profile-card-section profile-card-display-name" @submit.prevent="savePronounsDraft()">
+                <label class="profile-card-label" for="profileCardPronouns">{{ t('pronouns') }}</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" id="profileCardPronouns" class="form-control"
+                           x-model="pronounsDraft"
+                           :maxlength="pronounsMaxLength"
+                           placeholder="{{ t('pronouns_placeholder') }}">
+                    <button type="submit" class="btn btn-outline-secondary"
+                            :disabled="pronounsDraft.trim() === ownPronouns">{{ t('display_name_save') }}</button>
+                </div>
+            </form>
+        </template>
+
+        <!-- Colour of a nick: on other cards only this user sees it (like mIRC/KVIrc),
+             on the own card it is published (metadata "color") where the server can -->
         <div class="profile-card-section profile-card-colors">
             <div class="profile-card-label">
                 <span x-text="isOwnProfileCard() ? t('nick_color_own') : t('nick_color')"></span>
-                <span class="profile-card-colors-hint">{{ t('nick_color_hint') }}</span>
+                <span class="profile-card-colors-hint" x-show="!publishesNickColor(selectedUser)">{{ t('nick_color_hint') }}</span>
             </div>
             <div class="nick-color-swatches" role="group" :aria-label="t('nick_color')">
                 <template x-for="hue in nickColorHues" :key="hue">
                     <button type="button"
                             class="nick-color-swatch nick-bg"
-                            :class="{ 'is-selected': customNickHue(selectedUser) === hue }"
+                            :class="{ 'is-selected': cardNickColorHue(selectedUser) === hue }"
                             :style="`--nick-hue: ${hue}`"
-                            :aria-pressed="customNickHue(selectedUser) === hue"
-                            :aria-label="`${hue}°`"
-                            @click="setNickColor(selectedUser, hue)"></button>
+                            :aria-pressed="cardNickColorHue(selectedUser) === hue"
+                            :aria-label="t(`nick_color_hue_${hue}`)"
+                            :title="t(`nick_color_hue_${hue}`)"
+                            @click="pickCardNickColor(selectedUser, hue)"></button>
                 </template>
                 <button type="button"
                         class="nick-color-reset"
-                        x-show="customNickHue(selectedUser) !== null"
+                        x-show="cardNickColorHue(selectedUser) !== null"
                         title="{{ t('nick_color_reset') }}"
                         aria-label="{{ t('nick_color_reset') }}"
-                        @click="setNickColor(selectedUser, null)">
+                        @click="pickCardNickColor(selectedUser, null)">
                     <i class="bi bi-arrow-counterclockwise"></i>
                 </button>
             </div>

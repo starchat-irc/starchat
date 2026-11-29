@@ -77,6 +77,7 @@ export function userCardMixin() {
         loadProfileCard(nick) {
             this.profileCard = emptyProfileCard(nick);
             this.displayNameDraft = this.ownDisplayName;
+            this.pronounsDraft = this.ownPronouns;
             if (!nick || /\s/.test(nick) || !this.isRegistered) {
                 this.profileCard.whoisDone = true;
                 return;

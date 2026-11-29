@@ -17,6 +17,7 @@ import { ircHandlerMixin } from '../../src/ui/mixins/irc-handler.js';
 import { messageActionsMixin } from '../../src/ui/mixins/message-actions.js';
 import { navigationMixin } from '../../src/ui/mixins/navigation.js';
 import { preferencesMixin } from '../../src/ui/mixins/preferences.js';
+import { profileMetadataMixin } from '../../src/ui/mixins/profile-metadata.js';
 import { serverWindowMixin } from '../../src/ui/mixins/server-window.js';
 import { unreadMixin } from '../../src/ui/mixins/unread.js';
 
@@ -62,6 +63,7 @@ export function createTestChat({ features = [], storageScope = '', state = {} } 
         draftsMixin({ storageScope }),
         preferencesMixin({ storageScope }),
         displayNamesMixin(),
+        profileMetadataMixin(),
         ircHandlerMixin(),
         {
             stores,
