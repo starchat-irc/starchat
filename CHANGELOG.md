@@ -8,24 +8,27 @@ The section of a released version is the text of its GitHub release, so it is wr
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
 ### Added
 - DM windows now track the user when they change their names and merge the conversation or change the recipient of the conversation.
 - The always-on setting now says that it disables nick changes.
 - The hostable web page takes `?channel=a,b` (up to 10 channels): they are joined and the first one is shown, so a site can link to its channels.
 - `mountChat({ channels })`: channels the page asks for, e.g. from an invite link. The first one is shown instead of the remembered start channel or the last active channel of the account, and the login dialog shows the invitation.
 - Editions of the desktop and mobile app can run their own start script before the chat starts (`chat.startScript` in `edition.json`), for example to migrate settings of an older app stored under other keys. See the desktop docs, section Start script.
-- Suppoert for display names (IRCv3 metadata key `display-name`). Set your own with `/displayname`, in your own profile card or under Settings -> Chat. Messages, the nick list, DMs and the profile card show them, with the nick still visible next to the name in messages and the profile card.
+- Support for display names (IRCv3 metadata key `display-name`). Set your own with `/displayname`, in your own profile card or under Settings -> Chat. Messages, the nick list, DMs and the profile card show them, with the nick still visible next to the name in messages and the profile card.
 - Pronouns and name colour (IRCv3 metadata keys `pronouns` and `color`). Set your own with `/pronouns` and `/color`, in your own profile card or under Settings -> Chat. Pronouns are shown in the profile card. A colour sets the hue of the name in messages, the profile card and the nick list; a colour you picked for someone yourself still wins.
 - Clicking an image in the chat shows it enlarged over the chat instead of opening a new window. Ctrl/Shift click or the middle mouse button still open it in a new tab, and the viewer has a link to the original.
 - Network icon (IRCv3 draft, ISUPPORT `draft/ICON`): the server window button in the side rail shows the icon of the network when the server sends one.
 
+### Changed
+- **Sites that embed StarChat:** the theme no longer styles the page around the chat, so `mountChat()` can render into a box of any page: no `body` rules any more (font and colours are set on the chat), the light theme rules only apply inside a chat in light mode, and on small screens the chat fills its element instead of the whole screen. Pages that relied on the theme for `body` should set height and margin themselves, like `web/index.html`.
+- The server list only shows networks the client can reach where it runs. The browser leaves out networks that have neither a WebSocket in the list nor a discovery file that could name one (`"discovery": false`); the desktop and Android apps still show them and connect over TCP. The primary server of an edition is always shown.
+
 ### Fixed
-- Previously a web client would just show the entire serverlist no matter if a websocket was available or not.
-  isReachable now filters for servers that are reachable for the given environment (desktop, mobile, web) and hides servers that are not available.
 - The chat fills the element it is mounted into. It left a 30 pixel strip free at the bottom, which showed the page background.
 - The "+" menu and other popups above the input bar had dark text on a dark background when the page around the chat does not use the dark Bootstrap theme.
-- The theme no longer styles the page around the chat, so `mountChat()` can render into a box of any page: no `body` rules any more (font and colours are set on the chat), the light theme rules only apply inside a chat in light mode, and on small screens the chat fills its element instead of the whole screen. Pages that relied on the theme for `body` should set height and margin themselves, like `web/index.html`.
-- Theming for now playing and typing
+- The second line of a nick list entry (now playing, typing, custom status) took the colour and weight of the nick above it. It is now small and muted like the custom status.
 - Own metadata (avatar, status, display name, pronouns, colour, now playing, voice) that the server refused with `FAIL METADATA RATE_LIMITED` is sent again after the time the server names. Before, only the older numeric 775 was retried, and the value was lost until the next change or connect. The refusal no longer shows up as an error in the server window.
 - Fewer metadata SETs after connecting, so Ergo's limit (10 in 2 minutes per account by default) is no longer hit on reconnects and with several devices. The client asks for all own keys in one GET and only sets those that differ from the server, instead of setting avatar, status, now playing and the voice marker again on every connect. A value already on the server or on its way is not sent twice.
 
@@ -65,6 +68,7 @@ The first release. StarChat is an IRCv3 client for the web, the desktop and Andr
 - The desktop installers are not signed yet. Windows SmartScreen and macOS Gatekeeper warn on the first start.
 - `starchat-android-0.1.0-play.aab` is the package for Google Play and cannot be installed directly. If there's demand for the .apk, I'll make one.
 
-[Unreleased]: https://github.com/starchat-irc/starchat/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/starchat-irc/starchat/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/starchat-irc/starchat/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/starchat-irc/starchat/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/starchat-irc/starchat/releases/tag/v0.1.0

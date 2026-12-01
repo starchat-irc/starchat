@@ -1,6 +1,6 @@
 {
     "name": "starchat-desktop",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "description": "Desktop app of StarChat (Electron)",
     "license": "MIT",
     "private": true,
