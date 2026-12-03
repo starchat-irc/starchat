@@ -83,7 +83,8 @@ export function nextReconnectDelay(ctx) {
  * @param {string} options.nickname
  * @param {SaslMechanism|null} [options.sasl] Log in with SASL; without it the client registers as a guest.
  * @param {Object} options.ctx Receives the negotiated capabilities (supportsChathistory, metadataVersion, ...)
- *   and optional callbacks: setConnectionState, onCapabilities({ offered, enabled }), onSaslFailure(numeric).
+ *   and optional callbacks: setConnectionState, onCapabilities({ offered, enabled }), onSaslFailure(numeric, reason).
+ *   ctx.saslRejected skips the login (set after a rejected one).
  * @param {(line: string) => void} options.sendLine
  * @param {() => void} options.closeTransport
  * @param {(event: { data: string }) => void} options.onMessage Lines after the registration.
@@ -102,7 +103,8 @@ export function createProtocolHandler({
     let capTimeout = null;
     const offeredCaps = new Set();
     const capValues = {};
-    const wantsSasl = !!sasl;
+    // After a rejected login the reconnects of this session register as guest (see onSaslFailure)
+    const wantsSasl = !!sasl && !ctx.saslRejected;
 
     function clearCapTimeout() {
         if (capTimeout) {
@@ -275,10 +277,13 @@ export function createProtocolHandler({
             return;
         }
 
-        if (wantsSasl && messageWithoutTags.startsWith(':') && (messageWithoutTags.includes(' 903 ') || messageWithoutTags.includes(' 904 ') || messageWithoutTags.includes(' 905 '))) {
+        if (wantsSasl && messageWithoutTags.startsWith(':') && ['902', '903', '904', '905'].includes(parts[1])) {
             if (parts[1] !== '903') {
-                console.warn(`SASL authentication failed (${parts[1]})`);
-                ctx.onSaslFailure?.(parts[1]);
+                // The server's own words, e.g. "SASL authentication failed" or "Account is suspended"
+                const textStart = messageWithoutTags.indexOf(' :', 1);
+                const reason = textStart === -1 ? '' : messageWithoutTags.slice(textStart + 2).trim();
+                console.warn(`SASL authentication failed (${parts[1]}${reason ? `: ${reason}` : ''})`);
+                ctx.onSaslFailure?.(parts[1], reason);
             }
             finishCapNegotiation();
             return;

@@ -8,6 +8,13 @@ The section of a released version is the text of its GitHub release, so it is wr
 
 ## [Unreleased]
 
+### Changed
+- Desktop and mobile app: when the server rejects the stored account login, the chat stays connected as a guest instead of going back to the login dialog. The server window says that the login failed and shows the server's reply, and the desktop app shows the reply in its dialog for new credentials. Reconnects stay guest until the next login.
+- A login typed into the login dialog that the server rejects shows the server's reply next to the error.
+
+### Fixed
+- Desktop app: the chosen theme is applied when a chat starts. Before, the chat often missed it at startup and followed the system colours, so parts of the window were light and others dark.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

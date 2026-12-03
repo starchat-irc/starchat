@@ -701,6 +701,10 @@
         <div class="quit-dialog" style="max-width:400px;">
             <h4><i class="bi bi-shield-exclamation" style="color:#ffc107;margin-right:6px;"></i><span x-text="t('sasl_error_title')"></span></h4>
             <p style="font-size:13px;color:#adb5bd;" x-text="t('sasl_error_body')"></p>
+            <p style="font-size:12px;color:#adb5bd;" x-show="saslErrorReason">
+                <span x-text="t('sasl_error_server_reply')"></span>
+                <code style="color:#ffc107;white-space:pre-wrap;word-break:break-word;" x-text="saslErrorReason"></code>
+            </p>
             <div style="margin-bottom:12px;">
                 <label style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6c757d;font-weight:600;" x-text="t('sasl_error_username')"></label>
                 <input type="text" class="form-control form-control-sm"
@@ -924,6 +928,8 @@
             saslErrorProfileHash: null,
             saslRetryUsername: '',
             saslRetryPassword: '',
+            /** Numeric and text of the server's reply to the failed login. */
+            saslErrorReason: '',
 
             // Media player
 
@@ -1208,6 +1214,8 @@
                             this.saslErrorProfileHash = profileHash;
                             this.saslRetryUsername = sfp?.saslUsername || sfp?.externalServer?.saslUsername || '';
                             this.saslRetryPassword = '';
+                            this.saslErrorReason = [event.data.numeric, event.data.reason]
+                                .filter(part => typeof part === 'string' && part).join(' ').slice(0, 300);
                             this.showSaslError = true;
                             break;
                         }

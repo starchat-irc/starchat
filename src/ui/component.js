@@ -229,6 +229,8 @@ export function createChatComponent(options) {
         _apiLogin: null,
         // Password login from the dialog, handed to the mobile app once SASL worked
         _formSaslLogin: null,
+        /** The server rejected the stored login: reconnects register as guest until the next login. */
+        saslRejected: false,
         // Mirrors connection.getToken() for Alpine, which does not see the token change
         hasApiToken: false,
 
@@ -464,6 +466,7 @@ export function createChatComponent(options) {
             }
 
             this.rememberLogin();
+            this.saslRejected = false;
             this.isAuthenticated = true;
             this.performLogout = false;
             this._registeredOnce = false;
@@ -578,10 +581,25 @@ export function createChatComponent(options) {
             this.callModuleHook('loggedOut');
         },
 
-        onSaslFailure() {
-            this.loginError = this.t('login_sasl_failed');
-            this.logout();
-            this.notifyHost('sasl-failure');
+        /**
+         * The server rejected the login. A password just typed into the login form brings the
+         * form back. A login the app stored (desktop, mobile) keeps the connection: the server
+         * registers us as guest, the server window says why and the app may offer a new login.
+         *
+         * @param {string} [numeric] 902, 904 or 905
+         * @param {string} [reason] Text of the server's reply
+         */
+        onSaslFailure(numeric = '', reason = '') {
+            const detail = [numeric, reason].filter(Boolean).join(' ');
+            if (this._formSaslLogin || !this.shell) {
+                this.loginError = detail ? `${this.t('login_sasl_failed')} (${detail})` : this.t('login_sasl_failed');
+                this.logout();
+                return;
+            }
+            this.saslRejected = true;
+            this.addToServerWindow(this.t('login_sasl_failed_guest'), { kind: 'error' });
+            if (detail) this.addToServerWindow(detail, { kind: 'error' });
+            this.notifyHost('sasl-failure', { numeric, reason });
         },
 
         /** CAP diagnostics from the protocol handler. */

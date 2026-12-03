@@ -196,6 +196,7 @@ export function settingsMixin({ defaultTheme = 'auto' } = {}) {
                 ...this.shellSettings,
                 [scope]: { ...(this.shellSettings[scope] || {}), [key]: value },
             };
+            if (scope === 'app' && key === 'theme') this.applyShellTheme(value);
             this.notifyHost('settings-set', { scope, key, value });
         },
 
@@ -208,6 +209,16 @@ export function settingsMixin({ defaultTheme = 'auto' } = {}) {
                 app: { ...(state?.app || {}) },
                 connection: { ...(state?.connection || {}) },
             };
+            this.applyShellTheme(this.shellSettings.app.theme);
+        },
+
+        /**
+         * The theme the shell stored. The settings state is answered after the chat asked
+         * for it, so it also arrives when the earlier set-theme message came before the chat
+         * was listening.
+         */
+        applyShellTheme(theme) {
+            if (theme === 'dark' || theme === 'light') this.applyTheme?.(theme);
         },
 
         // Browser settings

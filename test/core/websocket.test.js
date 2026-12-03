@@ -375,15 +375,35 @@ test('SASL PLAIN sends the password as UTF-8', () => {
     assert.equal(new TextDecoder().decode(bytes), 'jürgen\0jürgen\0pässwört€');
 });
 
-test('a failed login is reported and the registration continues', () => {
+test('a failed login is reported with the server reply and the registration continues', () => {
     const failures = [];
-    ctx.onSaslFailure = (numeric) => failures.push(numeric);
+    ctx.onSaslFailure = (numeric, reason) => failures.push([numeric, reason]);
     const socket = connectWithLogin();
     socket.receive(':irc.test CAP * LS :sasl');
     socket.receive(':irc.test CAP * ACK :sasl');
-    socket.receive(':irc.test 904 alice :SASL authentication failed');
-    assert.deepEqual(failures, ['904']);
+    socket.receive('@time=2026-12-03T10:00:00Z :irc.test 904 alice :SASL authentication failed');
+    assert.deepEqual(failures, [['904', 'SASL authentication failed']]);
     assert.equal(socket.sent.at(-1), 'CAP END\r\n');
+});
+
+test('a locked account (902) counts as failed login', () => {
+    const failures = [];
+    ctx.onSaslFailure = (numeric, reason) => failures.push([numeric, reason]);
+    const socket = connectWithLogin();
+    socket.receive(':irc.test CAP * LS :sasl');
+    socket.receive(':irc.test CAP * ACK :sasl');
+    socket.receive(':irc.test 902 alice :You must use a nick assigned to you');
+    assert.deepEqual(failures, [['902', 'You must use a nick assigned to you']]);
+});
+
+test('after a rejected login the connection registers without SASL', () => {
+    ctx.saslRejected = true;
+    const socket = connectWithLogin();
+    socket.receive(':irc.test CAP * LS :sasl server-time');
+    assert.equal(socket.sent.at(-1), 'CAP REQ :server-time\r\n');
+    socket.receive(':irc.test CAP * ACK :server-time');
+    assert.equal(socket.sent.at(-1), 'CAP END\r\n');
+    assert.ok(!socket.sent.some(line => line.startsWith('AUTHENTICATE')));
 });
 
 test('without a login the client does not request sasl', () => {

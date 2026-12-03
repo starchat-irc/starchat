@@ -99,3 +99,17 @@ test('desktop settings go to the shell', () => {
     ]);
     assert.equal(chat.shellSettings.app.notifyDmPopup, true);
 });
+
+test('desktop: the theme from the shell settings is applied, also when set-theme came too early', () => {
+    const applied = [];
+    const chat = Object.assign({}, settingsMixin(), {
+        shell: 'desktop',
+        notifyHost: () => {},
+        applyTheme: theme => applied.push(theme),
+    });
+    chat.applyShellSettings({ app: { theme: 'light' }, connection: {} });
+    chat.applyShellSettings({ app: {}, connection: {} });
+    chat.applyShellSettings({ app: { theme: 'neon' }, connection: {} });
+    chat.setShellSetting('app', 'theme', 'dark');
+    assert.deepEqual(applied, ['light', 'dark']);
+});

@@ -411,6 +411,7 @@
     "server_invalid_domain": "Bitte gib eine gültige Domain ein, z. B. irc.example.org.",
     "server_invalid_websocket": "Die WebSocket-Adresse muss mit wss:// beginnen.",
     "login_sasl_failed": "Anmeldung fehlgeschlagen: Account oder Passwort stimmen nicht.",
+    "login_sasl_failed_guest": "Die Anmeldung am Account ist fehlgeschlagen. Du bist als Gast verbunden.",
     "nick_reserved": "Der Nick ist bereits vergeben.",
     "nick_must_match_account": "Du musst deinen Accountnamen als Nick verwenden.",
     "nick_invalid": "Der Nick :nick ist ungültig.",

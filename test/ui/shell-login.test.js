@@ -81,3 +81,41 @@ test('guests, token logins and the browser hand over no password', async () => {
     web.chat.saveShellSaslLogin();
     assert.deepEqual(web.host, []);
 });
+
+test('desktop app: a rejected stored login stays connected as guest and says why', () => {
+    const { chat, host } = chatIn('desktop');
+    chat.isAuthenticated = true;
+    let closed = false;
+    chat.socket = { close: () => { closed = true; } };
+    chat.onSaslFailure('904', 'SASL authentication failed');
+
+    assert.equal(chat.isAuthenticated, true);
+    assert.equal(closed, false);
+    assert.equal(chat.saslRejected, true);
+    assert.deepEqual(host, [{ type: 'sasl-failure', numeric: '904', reason: 'SASL authentication failed' }]);
+    const lines = chat.stores.messages.get().Server.content.map(line => line.text);
+    assert.deepEqual(lines, ['The account login failed. You are connected as a guest.', '904 SASL authentication failed']);
+});
+
+test('a password typed into the login form brings the form back with the server reply', async () => {
+    const { chat, host } = chatIn('desktop');
+    chat.loginUsername = 'kenobi';
+    chat.loginPassword = 'wrong';
+    await chat.login();
+    chat.isAuthenticated = true;
+    chat.socket = { close: () => {} };
+    chat.onSaslFailure('904', 'SASL authentication failed');
+
+    assert.equal(chat.isAuthenticated, false);
+    assert.equal(chat.loginError, 'Login failed: account or password is wrong. (904 SASL authentication failed)');
+    assert.ok(!host.some(message => message.type === 'sasl-failure'));
+});
+
+test('in the browser a rejected login brings the form back', () => {
+    const { chat } = chatIn(null);
+    chat.isAuthenticated = true;
+    chat.socket = { close: () => {} };
+    chat.onSaslFailure('904', '');
+    assert.equal(chat.isAuthenticated, false);
+    assert.equal(chat.loginError, 'Login failed: account or password is wrong. (904)');
+});
