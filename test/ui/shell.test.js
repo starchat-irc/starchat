@@ -155,3 +155,11 @@ test('the connections page works in both apps, not on the web', async () => {
     assert.equal(sections[0].when({ shell: 'desktop' }), true);
     assert.equal(sections[0].when({ shell: null }), false);
 });
+
+test('continue as guest from the app reaches the chat', () => {
+    const { chat } = chatWithShell();
+    let called = 0;
+    chat.continueAsGuest = () => { called++; };
+    chat.handleShellMessage('continue-as-guest');
+    assert.equal(called, 1);
+});

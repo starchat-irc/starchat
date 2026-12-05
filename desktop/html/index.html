@@ -1214,8 +1214,7 @@
                             this.saslErrorProfileHash = profileHash;
                             this.saslRetryUsername = sfp?.saslUsername || sfp?.externalServer?.saslUsername || '';
                             this.saslRetryPassword = '';
-                            this.saslErrorReason = [event.data.numeric, event.data.reason]
-                                .filter(part => typeof part === 'string' && part).join(' ').slice(0, 300);
+                            this.saslErrorReason = typeof event.data.reason === 'string' ? event.data.reason.slice(0, 300) : '';
                             this.showSaslError = true;
                             break;
                         }
@@ -1597,8 +1596,11 @@
                 }, 200);
             },
 
+            /** Closes the dialog; the chat connects as guest if needed and shows the server window. */
             dismissSaslError() {
                 this.showSaslError = false;
+                const iframe = document.getElementById('chatFrame-' + this.saslErrorProfileHash);
+                iframe?.contentWindow?.postMessage({ type: 'continue-as-guest' }, '*');
             },
 
             saveProfiles() {

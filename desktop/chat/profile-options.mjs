@@ -11,6 +11,7 @@
 export const SHELL_MESSAGE_TYPES = [
     'settings-state',
     'set-theme',
+    'continue-as-guest',
     'open-settings',
     'tab-activated',
     'set-playing',

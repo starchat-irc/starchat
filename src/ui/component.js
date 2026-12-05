@@ -452,6 +452,7 @@ export function createChatComponent(options) {
             if (this.isLoading) return;
             this.isLoading = true;
             this.loginError = '';
+            this.saslRejected = false;
             try {
                 const connection = await this.prepareSelectedConnection();
                 if (!connection.websocketUrl && !(nativeSocket && connection.irc)) throw new Error('server_no_websocket');
@@ -459,14 +460,13 @@ export function createChatComponent(options) {
                 await this.prepareToken(connection);
                 this.saveShellLogin();
             } catch (error) {
-                this.loginError = this.t(error.message);
+                this.loginError = error.detail ? `${this.t(error.message)} (${error.detail})` : this.t(error.message);
                 return;
             } finally {
                 this.isLoading = false;
             }
 
             this.rememberLogin();
-            this.saslRejected = false;
             this.isAuthenticated = true;
             this.performLogout = false;
             this._registeredOnce = false;
@@ -548,7 +548,18 @@ export function createChatComponent(options) {
                 }
                 return;
             }
-            if (!result) throw new Error('login_sasl_failed');
+            if (!result) {
+                const reason = connection.loginRejection || '';
+                if (this.keepsConnectionOnRejectedLogin()) {
+                    // Stored login of the app: on as guest, without the password the server refused
+                    this._saslPassword = '';
+                    this.reportRejectedStoredLogin(reason);
+                    return;
+                }
+                const error = new Error('login_sasl_failed');
+                error.detail = reason;
+                throw error;
+            }
             this._apiLogin = result;
             this.hasApiToken = true;
             if (result.nickname) this.nickname = result.nickname;
@@ -591,15 +602,43 @@ export function createChatComponent(options) {
          */
         onSaslFailure(numeric = '', reason = '') {
             const detail = [numeric, reason].filter(Boolean).join(' ');
-            if (this._formSaslLogin || !this.shell) {
+            if (!this.keepsConnectionOnRejectedLogin()) {
                 this.loginError = detail ? `${this.t('login_sasl_failed')} (${detail})` : this.t('login_sasl_failed');
                 this.logout();
                 return;
             }
             this.saslRejected = true;
+            this.reportRejectedStoredLogin(detail);
+        },
+
+        /** A login the app stored (not one just typed into the form) goes on as guest when refused. */
+        keepsConnectionOnRejectedLogin() {
+            return Boolean(this.shell) && !this._formSaslLogin;
+        },
+
+        /**
+         * Server window and app learn that the stored login was refused, with the server's answer.
+         *
+         * @param {string} detail e.g. "904 SASL authentication failed" or "HTTP 401 Invalid credentials"
+         */
+        reportRejectedStoredLogin(detail) {
             this.addToServerWindow(this.t('login_sasl_failed_guest'), { kind: 'error' });
             if (detail) this.addToServerWindow(detail, { kind: 'error' });
-            this.notifyHost('sasl-failure', { numeric, reason });
+            this.notifyHost('sasl-failure', { reason: detail });
+        },
+
+        /**
+         * "Continue as guest": connects as guest when the login dialog is open, then shows the
+         * server window with the server's answer.
+         */
+        continueAsGuest() {
+            if (!this.isAuthenticated && !this.isLoading) {
+                this.loginPassword = '';
+                this.loginError = '';
+                if (!this.loginUsername) this.loginUsername = this.nickname;
+                this.guestLogin();
+            }
+            this.openServerWindow?.();
         },
 
         /** CAP diagnostics from the protocol handler. */

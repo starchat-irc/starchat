@@ -9,8 +9,9 @@ The section of a released version is the text of its GitHub release, so it is wr
 ## [Unreleased]
 
 ### Changed
-- Desktop and mobile app: when the server rejects the stored account login, the chat stays connected as a guest instead of going back to the login dialog. The server window says that the login failed and shows the server's reply, and the desktop app shows the reply in its dialog for new credentials. Reconnects stay guest until the next login.
-- A login typed into the login dialog that the server rejects shows the server's reply next to the error.
+- Desktop and mobile app: when the server rejects the stored account login (over SASL or the token login of the network's API), the chat stays connected as a guest instead of going back to the login dialog. The server window says that the login failed and shows the server's reply, and the desktop app shows the reply in its dialog for new credentials. Reconnects stay guest until the next login.
+- Desktop app: "Continue as guest" in that dialog connects as guest and opens the server window.
+- A login typed into the login dialog that the server rejects shows the server's reply next to the error, and the dialog offers "Connect as guest".
 
 ### Fixed
 - Desktop app: the chosen theme is applied when a chat starts. Before, the chat often missed it at startup and followed the system colours, so parts of the window were light and others dark.

@@ -62,6 +62,8 @@ export function createConnection({ server, discovery = null, token = null, fetch
         websocketUrl: discovery?.websocketUrl || server.websocket || null,
         irc: server.irc ?? null,
         apiBaseUrl,
+        /** Answer of the server to the last rejected login(), see there. */
+        loginRejection: '',
         /** Pages of the network (register, channelInvite, reportPolicy), see docs/discovery.md. */
         links: discovery?.links ?? {},
         hasFeature: (name) => features.has(name),
@@ -91,15 +93,20 @@ export function createConnection({ server, discovery = null, token = null, fetch
         /**
          * Exchanges name and password for a token (POST login, docs/discovery.md) and
          * keeps it for API calls. Returns { token, nickname }, or null for wrong
-         * credentials. Other failures throw.
+         * credentials; loginRejection then holds the server's answer ("HTTP 401 Invalid
+         * credentials"). Other failures throw.
          */
         async login(username, password) {
+            this.loginRejection = '';
             const response = await this.api('login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ username, password }),
             });
             if (response.status === 401 || response.status === 422) {
+                const answer = await response.json().catch(() => null);
+                const message = typeof answer?.message === 'string' ? answer.message.slice(0, 200) : '';
+                this.loginRejection = [`HTTP ${response.status}`, message].filter(Boolean).join(' ');
                 return null;
             }
             if (!response.ok) {

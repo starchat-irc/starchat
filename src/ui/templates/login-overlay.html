@@ -71,6 +71,9 @@
                 <a :href="registerUrl()" target="_blank" rel="noopener">{{ t('login_register') }}</a>
             </p>
             <p class="text-danger mt-2 mb-0" x-show="loginError" x-text="loginError"></p>
+            <!-- Login refused: the way on without the account -->
+            <button type="button" class="btn btn-outline-secondary w-100 mt-2" x-show="loginError && loginPassword" x-cloak
+                    :disabled="isLoading" @click="continueAsGuest()">{{ t('login_continue_as_guest') }}</button>
         </div>
     </form>
 </div>

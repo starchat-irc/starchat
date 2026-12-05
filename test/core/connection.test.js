@@ -193,3 +193,18 @@ test('openConnection combines list entry and discovery', async () => {
     assert.equal(plain.discovery, null);
     assert.equal(plain.websocketUrl, 'wss://irc.example.org');
 });
+
+test('a refused token login returns null and keeps the server answer', async () => {
+    const fetch = recordingFetch(jsonResponse({ message: 'Invalid credentials' }, { ok: false, status: 401 }));
+    const connection = createConnection({ server, discovery: normalizeDiscovery(discoveryData), fetch });
+    assert.equal(await connection.login('alice', 'wrong'), null);
+    assert.equal(connection.loginRejection, 'HTTP 401 Invalid credentials');
+
+    const silent = createConnection({
+        server,
+        discovery: normalizeDiscovery(discoveryData),
+        fetch: recordingFetch({ ok: false, status: 422, json: async () => { throw new SyntaxError('no json'); } }),
+    });
+    assert.equal(await silent.login('alice', 'wrong'), null);
+    assert.equal(silent.loginRejection, 'HTTP 422');
+});

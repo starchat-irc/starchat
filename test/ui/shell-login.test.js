@@ -92,9 +92,67 @@ test('desktop app: a rejected stored login stays connected as guest and says why
     assert.equal(chat.isAuthenticated, true);
     assert.equal(closed, false);
     assert.equal(chat.saslRejected, true);
-    assert.deepEqual(host, [{ type: 'sasl-failure', numeric: '904', reason: 'SASL authentication failed' }]);
+    assert.deepEqual(host, [{ type: 'sasl-failure', reason: '904 SASL authentication failed' }]);
     const lines = chat.stores.messages.get().Server.content.map(line => line.text);
     assert.deepEqual(lines, ['The account login failed. You are connected as a guest.', '904 SASL authentication failed']);
+});
+
+/** A connection whose token login (POST login) refuses the password. */
+function refusingConnection(mode = 'bearer') {
+    return {
+        tokenLogin: () => mode,
+        setToken: () => {},
+        loginRejection: '',
+        async login() {
+            this.loginRejection = 'HTTP 401 Invalid credentials';
+            return null;
+        },
+    };
+}
+
+test('desktop app: a stored login refused by the token login goes on as guest', async () => {
+    const { chat, host } = chatIn('desktop');
+    chat._saslPassword = 'stored';
+    await chat.prepareToken(refusingConnection());
+
+    assert.equal(chat._saslPassword, '', 'the refused password is not sent over SASL again');
+    assert.deepEqual(host, [{ type: 'sasl-failure', reason: 'HTTP 401 Invalid credentials' }]);
+    const lines = chat.stores.messages.get().Server.content.map(line => line.text);
+    assert.deepEqual(lines, ['The account login failed. You are connected as a guest.', 'HTTP 401 Invalid credentials']);
+});
+
+test('a password typed into the form and refused by the token login shows the answer', async () => {
+    const { chat } = chatIn('desktop');
+    chat.loginUsername = 'kenobi';
+    chat.loginPassword = 'wrong';
+    await chat.login();
+    await assert.rejects(chat.prepareToken(refusingConnection()), (error) => {
+        assert.equal(error.message, 'login_sasl_failed');
+        assert.equal(error.detail, 'HTTP 401 Invalid credentials');
+        return true;
+    });
+});
+
+test('continue as guest connects without the password and shows the server window', () => {
+    const { chat } = chatIn('desktop');
+    chat.nickname = 'kenobi';
+    chat.loginPassword = 'wrong';
+    chat.loginError = 'Login failed';
+    let guest = 0;
+    let serverWindow = 0;
+    chat.guestLogin = () => { guest++; };
+    chat.openServerWindow = () => { serverWindow++; };
+    chat.continueAsGuest();
+    assert.equal(guest, 1);
+    assert.equal(serverWindow, 1);
+    assert.equal(chat.loginPassword, '');
+    assert.equal(chat.loginError, '');
+    assert.equal(chat.loginUsername, 'kenobi');
+
+    chat.isAuthenticated = true;
+    chat.continueAsGuest();
+    assert.equal(guest, 1, 'already connected as guest: only the server window');
+    assert.equal(serverWindow, 2);
 });
 
 test('a password typed into the login form brings the form back with the server reply', async () => {

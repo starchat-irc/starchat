@@ -24,6 +24,9 @@ export function shellMixin() {
                 case 'set-theme':
                     if (data.theme === 'dark' || data.theme === 'light') this.applyTheme(data.theme);
                     return;
+                case 'continue-as-guest':
+                    this.continueAsGuest?.();
+                    return;
                 case 'open-settings':
                     this.openSettings(typeof data.section === 'string' ? data.section : null);
                     return;

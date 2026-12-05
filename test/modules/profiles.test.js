@@ -69,7 +69,7 @@ test('wrong password at the API keeps the login dialog', async () => {
 
     assert.equal(sockets.length, 0);
     assert.equal(chat.isAuthenticated, false);
-    assert.equal(chat.loginError, chat.t('login_sasl_failed'));
+    assert.equal(chat.loginError, `${chat.t('login_sasl_failed')} (HTTP 401)`, 'with the answer of the server');
 });
 
 test('an unreachable API falls back to SASL PLAIN without token', async () => {

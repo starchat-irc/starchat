@@ -412,6 +412,7 @@
     "server_invalid_websocket": "The WebSocket address must start with wss://.",
     "login_sasl_failed": "Login failed: account or password is wrong.",
     "login_sasl_failed_guest": "The account login failed. You are connected as a guest.",
+    "login_continue_as_guest": "Connect as guest",
     "nick_reserved": "This nick is already taken.",
     "nick_must_match_account": "You must use your account name as your nick.",
     "nick_invalid": "The nick :nick is invalid.",
