@@ -20,6 +20,8 @@ final class IrcPushMessage {
     private static final Pattern FORMATTING = Pattern.compile("\u0003(\\d{1,2}(,\\d{1,2})?)?|[\u0002\u000F\u0016\u001D\u001E\u001F\u0011]");
     private static final Pattern CTCP = Pattern.compile("^\u0001(\\S+)(?: (.*?))?\u0001?$", Pattern.DOTALL);
 
+    private static final int MAX_REACTION_LENGTH = 32;
+
     final String title;
     final String body;
     /** Channel or nick to open on tap, null for server notices. */
@@ -33,15 +35,18 @@ final class IrcPushMessage {
      * was read. 0 when unknown.
      */
     final long time;
+    /** Emoji of a reaction, null for everything else. The service puts it into a translated text. */
+    final String reaction;
     private final boolean readMarker;
 
-    private IrcPushMessage(String title, String body, String target, String sender, String channel, long time, boolean readMarker) {
+    private IrcPushMessage(String title, String body, String target, String sender, String channel, long time, String reaction, boolean readMarker) {
         this.title = title;
         this.body = body;
         this.target = target;
         this.sender = sender;
         this.channel = channel;
         this.time = time;
+        this.reaction = reaction;
         this.readMarker = readMarker;
     }
 
@@ -60,21 +65,28 @@ final class IrcPushMessage {
         return profile + ":" + (target == null ? "server" : target.toLowerCase(Locale.ROOT));
     }
 
+    /** Reactions have a tag of their own, so they never replace the notification of an unread message. */
+    String reactionTag(String profile) {
+        return tag(profile) + ":reaction";
+    }
+
     static IrcPushMessage parse(String line) {
         return parse(line, "");
     }
 
     /**
      * @param network title of invites: the name of the connection
-     * @return null for lines without anything to show (TAGMSG, CTCP other than ACTION, unknown
+     * @return null for lines without anything to show (other TAGMSG, CTCP other than ACTION, unknown
      *     commands), so a newer server that pushes more line types gives no empty notifications
      */
     static IrcPushMessage parse(String line, String network) {
         String rest = line == null ? "" : line.replaceAll("[\r\n]+$", "");
         long time = 0;
+        String tags = "";
         if (rest.startsWith("@")) {
             int end = rest.indexOf(' ');
-            time = parseTime(tagValue(end == -1 ? rest.substring(1) : rest.substring(1, end), "time"));
+            tags = end == -1 ? rest.substring(1) : rest.substring(1, end);
+            time = parseTime(tagValue(tags, "time"));
             rest = end == -1 ? "" : rest.substring(end + 1).trim();
         }
         String nick = "";
@@ -99,11 +111,14 @@ final class IrcPushMessage {
 
         if (command.equals("MARKREAD") && params.size() > 1 && params.get(1).startsWith("timestamp=")) {
             long readUpTo = parseTime(params.get(1).substring("timestamp=".length()));
-            return readUpTo == 0 ? null : new IrcPushMessage("", "", params.get(0), "", null, readUpTo, true);
+            return readUpTo == 0 ? null : new IrcPushMessage("", "", params.get(0), "", null, readUpTo, null, true);
+        }
+        if (command.equals("TAGMSG")) {
+            return parseReaction(tags, nick, params, time);
         }
         if (!command.equals("PRIVMSG") && !command.equals("NOTICE")) {
             if (command.equals("INVITE") && params.size() > 1) {
-                return new IrcPushMessage(network, nick + " → " + params.get(1), null, nick, null, time, false);
+                return new IrcPushMessage(network, nick + " → " + params.get(1), null, nick, null, time, null, false);
             }
             return null;
         }
@@ -129,16 +144,64 @@ final class IrcPushMessage {
             nick,
             isChannel ? recipient : null,
             time,
+            null,
+            false);
+    }
+
+    /** TAGMSG with a reaction, null for any other TAGMSG. */
+    private static IrcPushMessage parseReaction(String tags, String nick, List<String> params, long time) {
+        String emoji = tagValue(tags, "+draft/react");
+        if (emoji.isEmpty()) {
+            emoji = tagValue(tags, "+react");
+        }
+        emoji = FORMATTING.matcher(emoji).replaceAll("").trim();
+        boolean refersToMessage = !tagValue(tags, "+reply").isEmpty() || !tagValue(tags, "+draft/reply").isEmpty();
+        if (emoji.isEmpty() || emoji.length() > MAX_REACTION_LENGTH || !refersToMessage || nick.isEmpty() || params.isEmpty()) {
+            return null;
+        }
+        String recipient = params.get(0);
+        boolean isChannel = recipient.startsWith("#") || recipient.startsWith("&");
+        return new IrcPushMessage(
+            isChannel ? nick + " in " + recipient : nick,
+            emoji,
+            isChannel ? recipient : nick,
+            nick,
+            isChannel ? recipient : null,
+            time,
+            emoji,
             false);
     }
 
     private static String tagValue(String tags, String name) {
         for (String tag : tags.split(";")) {
             if (tag.startsWith(name + "=")) {
-                return tag.substring(name.length() + 1);
+                return unescape(tag.substring(name.length() + 1));
             }
         }
         return "";
+    }
+
+    /** Escapes of IRCv3 tag values. */
+    private static String unescape(String value) {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c != '\\') {
+                result.append(c);
+                continue;
+            }
+            if (++i == value.length()) {
+                break;
+            }
+            switch (value.charAt(i)) {
+                case ':': result.append(';'); break;
+                case 's': result.append(' '); break;
+                case 'r': result.append('\r'); break;
+                case 'n': result.append('\n'); break;
+                default: result.append(value.charAt(i));
+            }
+        }
+        return result.toString();
     }
 
     /** IRCv3 server time ("2026-11-23T10:00:00.000Z"), 0 when missing or not valid. */

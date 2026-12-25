@@ -4,7 +4,7 @@ import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { androidResources, loadEdition, runtimeEdition, VERSION_PATTERN, versionCode } from '../scripts/edition.mjs';
+import { androidResources, keystorePropertiesFile, loadEdition, runtimeEdition, VERSION_PATTERN, versionCode } from '../scripts/edition.mjs';
 
 const bundledEdition = fileURLToPath(new URL('../edition', import.meta.url));
 const icon = path.join(bundledEdition, 'icon.png');
@@ -93,6 +93,12 @@ test('a google-services.json in the edition folder is used without naming it', (
     const without = loadEdition(editionDir(minimal));
     assert.equal(without.files['push.googleServices'], undefined);
     assert.equal(runtimeEdition(without.edition, '1.0.0').push, false);
+});
+
+test('an edition can bring its own signing key', () => {
+    assert.equal(keystorePropertiesFile('android', {}), path.resolve('android/keystore.properties'));
+    assert.equal(keystorePropertiesFile('android', { STARCHAT_KEYSTORE_PROPERTIES: ' ' }), path.resolve('android/keystore.properties'));
+    assert.equal(keystorePropertiesFile('android', { STARCHAT_KEYSTORE_PROPERTIES: 'my-edition/key.properties' }), path.resolve('my-edition/key.properties'));
 });
 
 test('version codes grow with every release', () => {

@@ -10,14 +10,15 @@
  *   icon  Notification icon (default "/favicon.ico")
  * Example: /push-sw.js?name=MyNet&chat=/chat&icon=/icon.png
  *
- * The IRC server sends the raw IRC line of a direct message or mention; the browser has
- * already decrypted it. A visible chat window shows the message itself, so no popup then.
+ * The IRC server sends the raw IRC line of a direct message, mention, reply or reaction; the
+ * browser has already decrypted it. A visible chat window shows the message itself, so no popup then.
  * Tapping a notification focuses the chat (or opens it with ?open=<target>) and switches to
  * the conversation. Muted channels and ignored users (sent by the chat as "push-filter")
  * stay silent.
  */
 
 const TAG_PREFIX = 'starchat:';
+const MAX_REACTION_LENGTH = 32;
 const FILTER_CACHE = 'starchat-push';
 const FILTER_URL = 'push-filter';
 const FORMATTING_CODES = /\x03(\d{1,2}(,\d{1,2})?)?|[\x02\x0F\x16\x1D\x1E\x1F\x11]/g;
@@ -66,16 +67,41 @@ function parseIrcLine(line) {
     return { tags, nick, command, params };
 }
 
+/** The worker has no access to the chat's translations. */
+function reactionText(emoji) {
+    return /^de\b/i.test(self.navigator?.language || '') ? `Hat mit ${emoji} reagiert` : `Reacted with ${emoji}`;
+}
+
+/** TAGMSG with a reaction. It gets a tag of its own, so it never replaces an unread message. */
+function buildReactionNotification({ tags, nick, params }) {
+    const emoji = (tags['+draft/react'] ?? tags['+react'] ?? '').replace(FORMATTING_CODES, '').trim();
+    const msgid = tags['+reply'] ?? tags['+draft/reply'];
+    const recipient = params[0] || '';
+    if (!emoji || emoji.length > MAX_REACTION_LENGTH || !msgid || !nick || !recipient) return null;
+    const isChannel = /^[#&]/.test(recipient);
+    const target = isChannel ? recipient : nick;
+    return {
+        title: isChannel ? `${nick} in ${recipient}` : nick,
+        body: reactionText(emoji),
+        target,
+        tag: `${TAG_PREFIX}reaction:${target.toLowerCase()}`,
+        sender: nick,
+        channel: isChannel ? recipient.toLowerCase() : null,
+    };
+}
+
 /**
  * Turns the pushed IRC line into notification content. Lines without anything to show
- * (TAGMSG, MARKREAD, CTCP other than ACTION, unknown commands) give null, so a newer
+ * (other TAGMSG, MARKREAD, CTCP other than ACTION, unknown commands) give null, so a newer
  * server that pushes more line types does not produce empty notifications.
  *
  * @return {{ title: string, body: string, target: string|null, tag: string, sender?: string, channel?: string|null }|null}
  */
 function buildPushNotification(line) {
-    const { nick, command, params } = parseIrcLine(line);
+    const message = parseIrcLine(line);
+    const { nick, command, params } = message;
 
+    if (command === 'TAGMSG') return buildReactionNotification(message);
     if (command !== 'PRIVMSG' && command !== 'NOTICE') {
         if (command === 'INVITE' && params[1]) {
             return { title: config.name, body: `${nick} → ${params[1]}`, target: null, tag: `${TAG_PREFIX}invite`, sender: nick, channel: null };
@@ -154,7 +180,7 @@ async function handlePush(event) {
     const line = event.data ? event.data.text() : '';
     const notification = buildPushNotification(line);
     if (!notification) return;
-    // Chrome may show a generic notice for a silent push; rare, the server only pushes DMs and mentions
+    // Chrome may show a generic notice for a silent push; rare, the server only pushes DMs, mentions, replies and reactions
     if (isSuppressed(notification, await loadFilter())) return;
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (windows.some((client) => isChatWindow(client) && client.visibilityState === 'visible')) return;

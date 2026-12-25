@@ -103,6 +103,19 @@ export function devVariant(edition) {
     };
 }
 
+/**
+ * File with the signing key. STARCHAT_KEYSTORE_PROPERTIES names another one than
+ * android/keystore.properties, so every edition can keep its own key.
+ *
+ * @param {string} androidDir
+ * @param {Object<string, string|undefined>} [env]
+ * @return {string} absolute path
+ */
+export function keystorePropertiesFile(androidDir, env = process.env) {
+    const custom = String(env.STARCHAT_KEYSTORE_PROPERTIES || '').trim();
+    return path.resolve(custom || path.join(androidDir, 'keystore.properties'));
+}
+
 /** Versions the build accepts: 1.2.3, or 0.0.0-dev.<build number> for development builds. */
 export const VERSION_PATTERN = /^\d+\.\d+\.\d+(-dev\.\d+)?$/;
 

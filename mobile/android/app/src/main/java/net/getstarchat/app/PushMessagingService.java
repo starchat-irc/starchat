@@ -162,10 +162,12 @@ public class PushMessagingService extends FirebaseMessagingService {
             return;
         }
         String tag = push.tag(profile);
+        String reactionTag = push.reactionTag(profile);
         for (StatusBarNotification active : manager.getActiveNotifications()) {
-            if (active.getId() == MESSAGE_NOTIFICATION_ID && tag.equals(active.getTag())
+            if (active.getId() == MESSAGE_NOTIFICATION_ID
+                    && (tag.equals(active.getTag()) || reactionTag.equals(active.getTag()))
                     && active.getNotification().when <= push.time) {
-                manager.cancel(tag, MESSAGE_NOTIFICATION_ID);
+                manager.cancel(active.getTag(), MESSAGE_NOTIFICATION_ID);
             }
         }
     }
@@ -176,19 +178,21 @@ public class PushMessagingService extends FirebaseMessagingService {
             return;
         }
         ensureChannels(this);
+        String tag = push.reaction != null ? push.reactionTag(profile) : push.tag(profile);
+        String body = push.reaction != null ? getString(R.string.push_reaction, push.reaction) : push.body;
 
         Intent open = new Intent(this, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(EXTRA_PROFILE, profile)
             .putExtra(EXTRA_TARGET, push.target);
-        PendingIntent tap = PendingIntent.getActivity(this, push.tag(profile).hashCode(), open,
+        PendingIntent tap = PendingIntent.getActivity(this, tag.hashCode(), open,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         NotificationCompat.Builder notification = new NotificationCompat.Builder(this, push.isDirect() ? CHANNEL_DIRECT : CHANNEL_MENTIONS)
             .setSmallIcon(R.drawable.ic_stat_message)
             .setContentTitle(push.title)
-            .setContentText(push.body)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(push.body))
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
@@ -198,7 +202,7 @@ public class PushMessagingService extends FirebaseMessagingService {
             notification.setWhen(push.time).setShowWhen(true);
         }
         try {
-            manager.notify(push.tag(profile), MESSAGE_NOTIFICATION_ID, notification.build());
+            manager.notify(tag, MESSAGE_NOTIFICATION_ID, notification.build());
         } catch (SecurityException e) {
             Log.w(TAG, "notification permission missing", e);
         }

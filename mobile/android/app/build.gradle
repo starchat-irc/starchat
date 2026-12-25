@@ -8,9 +8,10 @@ if (!editionFile.exists()) {
 }
 def edition = new groovy.json.JsonSlurper().parse(editionFile)
 
-// Upload key for Google Play (android/keystore.properties, never in git)
+// Upload key for Google Play (android/keystore.properties or the file named by
+// STARCHAT_KEYSTORE_PROPERTIES, never in git)
 def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystorePropertiesFile = rootProject.file(System.getenv('STARCHAT_KEYSTORE_PROPERTIES') ?: 'keystore.properties')
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
 }

@@ -42,7 +42,7 @@ A colour is `#rrggbb` (`#rgb` is accepted and expanded). StarChat only takes its
 | Tag | Used for |
 |-----|----------|
 | `+draft/react`, `+draft/unreact` | Reactions. |
-| `+draft/reply` | Replies. |
+| `+draft/reply`, `+reply` | Replies, and the message a reaction refers to. Both names are sent. |
 | `+typing` | Typing indicators. |
 | `+getstarchat.net/call`, `+getstarchat.net/call-id` | Ringing for calls between friends, as `TAGMSG` to the nick. |
 

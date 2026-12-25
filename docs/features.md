@@ -151,7 +151,11 @@ Browsers get push from Ergo directly (`draft/webpush`). Apps cannot receive Web 
 webpush:
     enabled: true
     subscriber: "https://example.org/"
+    tags:
+        send-replies: true
 ```
+
+`send-replies` also pushes reactions and replies without a mention. It needs an Ergo newer than 2.19.1.
 
 1. The app sends its FCM token to [`POST chat/push-devices`](openapi.yaml#push).
 2. The network answers with an endpoint URL that is hard to guess, for example `https://example.org/push/<random>`.

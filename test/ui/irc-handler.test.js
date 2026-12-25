@@ -250,6 +250,26 @@ test('reactions attach to the message they refer to', () => {
     assert.deepEqual(message.reactions, [{ emoji: '👍', nicks: ['alice'] }]);
 });
 
+test('own reactions and replies carry the draft and the final reply tag', () => {
+    const { chat, sent, receive } = joinedChat();
+    chat.supportsMessageTags = true;
+    receive('@msgid=r1 :bob!u@h PRIVMSG #chan :react to me');
+    const message = chat.findMessageByMsgid('#chan', 'r1');
+    sent.length = 0;
+
+    chat.toggleReaction(message, '👍');
+    chat.toggleReaction(message, '👍');
+    assert.deepEqual(sent, [
+        '@+draft/reply=r1;+reply=r1;+draft/react=👍 TAGMSG #chan',
+        '@+draft/reply=r1;+reply=r1;+draft/unreact=👍 TAGMSG #chan',
+    ]);
+
+    chat.startReply(message);
+    assert.deepEqual(chat.activeReplyTag(), { '+draft/reply': 'r1', '+reply': 'r1' });
+    chat.applyClientTagDeny('*,-draft/react,-draft/reply');
+    assert.deepEqual(chat.activeReplyTag(), { '+draft/reply': 'r1' });
+});
+
 test('REDACT marks the message as deleted', () => {
     const { chat, receive } = joinedChat();
     receive('@msgid=x1 :bob!u@h PRIVMSG #chan :oops');

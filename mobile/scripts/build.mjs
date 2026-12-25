@@ -12,7 +12,8 @@
  *   node scripts/build.mjs aab [--edition <folder>]
  *       prepare, then the signed App Bundle for Google Play in dist/<appId>-<version>.aab
  *
- * apk-release and aab need android/keystore.properties, see docs/mobile.md.
+ * apk-release and aab need android/keystore.properties or another file named by
+ * STARCHAT_KEYSTORE_PROPERTIES, see docs/mobile.md.
  *
  * The edition folder defaults to mobile/edition, STARCHAT_EDITION or --edition pick another
  * one. --dev (or STARCHAT_DEV=1) builds the development app: id <appId>.dev and name
@@ -27,7 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import { NO_START_SCRIPT } from '../../desktop/chat/edition-start.mjs';
-import { androidResources, loadEdition, runtimeEdition, serverListForBuild, VERSION_PATTERN, versionCode } from './edition.mjs';
+import { androidResources, keystorePropertiesFile, loadEdition, runtimeEdition, serverListForBuild, VERSION_PATTERN, versionCode } from './edition.mjs';
 
 const mobileDir = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const generatedDir = path.join(mobileDir, 'generated');
@@ -162,6 +163,8 @@ function gradleEnvironment() {
     if (local.javaHome) env.JAVA_HOME = local.javaHome;
     if (local.androidHome) env.ANDROID_HOME = local.androidHome;
     if (local.gradleUserHome) env.GRADLE_USER_HOME = local.gradleUserHome;
+    // Absolute, Gradle runs in android/
+    env.STARCHAT_KEYSTORE_PROPERTIES = keystorePropertiesFile(androidDir);
     if (!env.JAVA_HOME) throw new Error('JAVA_HOME missing: set it or add "javaHome" to mobile/build.local.json');
     return env;
 }
@@ -188,8 +191,9 @@ const PACKAGES = {
 
 function packageApp(command) {
     const output = PACKAGES[command];
-    if (output.signed && !existsSync(path.join(androidDir, 'keystore.properties'))) {
-        throw new Error('Signing key missing: create mobile/android/keystore.properties (see docs/mobile.md).');
+    const keystore = keystorePropertiesFile(androidDir);
+    if (output.signed && !existsSync(keystore)) {
+        throw new Error(`Signing key missing: ${keystore} does not exist (see docs/mobile.md).`);
     }
     runGradle(output.task);
     const android = JSON.parse(readFileSync(path.join(generatedDir, 'android.json'), 'utf8'));

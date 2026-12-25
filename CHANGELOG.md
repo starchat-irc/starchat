@@ -8,6 +8,10 @@ The section of a released version is the text of its GitHub release, so it is wr
 
 ## [Unreleased]
 
+### Added
+- Push notifications for reactions, and for replies in channels that do not mention you, in the browser and the Android app. The network needs a supported ircd, such as Ergo newer than 2.19.1 with `webpush.tags.send-replies: true`.
+- Building the mobile app: `STARCHAT_KEYSTORE_PROPERTIES` names the file with the signing key, so every edition can keep its own.
+
 ### Changed
 - Desktop and mobile app: when the server rejects the stored account login (over SASL or the token login of the network's API), the chat stays connected as a guest instead of going back to the login dialog. The server window says that the login failed and shows the server's reply, and the desktop app shows the reply in its dialog for new credentials. Reconnects stay guest until the next login.
 - Desktop app: "Continue as guest" in that dialog connects as guest and opens the server window.

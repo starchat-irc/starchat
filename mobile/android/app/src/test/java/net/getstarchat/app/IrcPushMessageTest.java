@@ -63,9 +63,29 @@ public class IrcPushMessageTest {
     }
 
     @Test
+    public void reactionsKeepTheMessageNotification() {
+        IrcPushMessage dm = IrcPushMessage.parse("@time=2026-11-23T10:00:00.250Z;+draft/react=👍;+reply=abc :Spock!s@h TAGMSG klaas");
+        assertEquals("Spock", dm.title);
+        assertEquals("👍", dm.reaction);
+        assertEquals("Spock", dm.target);
+        assertTrue(dm.isDirect());
+        assertEquals(1795428000250L, dm.time);
+        assertEquals("p1:spock:reaction", dm.reactionTag("p1"));
+
+        IrcPushMessage channel = IrcPushMessage.parse("@+react=a\\sb;+draft/reply=abc :Spock!s@h TAGMSG #Bridge");
+        assertEquals("Spock in #Bridge", channel.title);
+        assertEquals("a b", channel.reaction);
+        assertEquals("#Bridge", channel.channel);
+
+        assertNull(IrcPushMessage.parse("@+draft/react=👍 :Spock!s@h TAGMSG klaas"));
+        assertNull(IrcPushMessage.parse("@+draft/unreact=👍;+reply=abc :Spock!s@h TAGMSG klaas"));
+        assertNull(IrcPushMessage.parse(":Spock!s@h PRIVMSG klaas :hi").reaction);
+    }
+
+    @Test
     public void linesWithoutContentGiveNoNotification() {
         assertNull(IrcPushMessage.parse(":Spock!s@h PRIVMSG klaas :\u0001VERSION\u0001", "Libera"));
-        assertNull(IrcPushMessage.parse("@time=2026-11-23T10:00:00.000Z;+draft/react=👍;+draft/reply=abc :Spock!s@h TAGMSG klaas", "Libera"));
+        assertNull(IrcPushMessage.parse("@time=2026-11-23T10:00:00.000Z;+typing=active :Spock!s@h TAGMSG klaas", "Libera"));
         assertNull(IrcPushMessage.parse(":irc.test MARKREAD #chan timestamp=kaputt", "Libera"));
         assertNull(IrcPushMessage.parse(":irc.test FOO bar", "Libera"));
     }

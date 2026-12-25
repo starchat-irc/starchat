@@ -60,6 +60,14 @@ export function messageActionsMixin() {
 
         canReact()  { return this.canUseClientTag('draft/react') && this.canUseClientTag('draft/reply'); },
         canReply()  { return this.canUseClientTag('draft/reply'); },
+
+        /**
+         * Tags that refer to a message. The final name +reply goes along with the draft name:
+         */
+        replyTags(msgid) {
+            return this.canUseClientTag('reply') ? { '+draft/reply': msgid, '+reply': msgid } : { '+draft/reply': msgid };
+        },
+
         canRedact() { return Boolean(this.supportsRedaction); },
 
         isOwnMessage(message) {
@@ -170,7 +178,9 @@ export function messageActionsMixin() {
             const existing = (message.reactions || []).find(reaction => reaction.emoji === emoji);
             const add = !(existing && this.hasReacted(existing));
             const tag = add ? '+draft/react' : '+draft/unreact';
-            const sent = this.sendRaw(`@+draft/reply=${escapeTagValue(message.msgid)};${tag}=${escapeTagValue(emoji)} TAGMSG ${target}`);
+            const tags = Object.entries({ ...this.replyTags(message.msgid), [tag]: emoji })
+                .map(([key, value]) => `${key}=${escapeTagValue(value)}`).join(';');
+            const sent = this.sendRaw(`@${tags} TAGMSG ${target}`);
             if (sent) this.applyReaction(message, emoji, this.nickname, add);
         },
 
@@ -181,7 +191,7 @@ export function messageActionsMixin() {
          */
         handleReactionTag(msg, target) {
             const react = msg.tags['+draft/react'] ?? msg.tags['+react'];
-            const unreact = msg.tags['+draft/unreact'];
+            const unreact = msg.tags['+draft/unreact'] ?? msg.tags['+unreact'];
             const emoji = react ?? unreact;
             const msgid = msg.tags['+draft/reply'] ?? msg.tags['+reply'];
             if (emoji === undefined) return false;
@@ -240,7 +250,7 @@ export function messageActionsMixin() {
         activeReplyTag() {
             const reply = this.replyingTo;
             if (!reply || reply.target !== this.currentChannel || !this.canReply()) return null;
-            return { '+draft/reply': reply.msgid };
+            return this.replyTags(reply.msgid);
         },
 
         messageSnippet(message, length = 120) {

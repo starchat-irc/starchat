@@ -9,13 +9,14 @@ import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('../src/push-sw.js', import.meta.url), 'utf8');
 
 /** Loads the worker with a fake ServiceWorkerGlobalScope. */
-function loadWorker(url = 'https://chat.example.org/push-sw.js', windows = []) {
+function loadWorker(url = 'https://chat.example.org/push-sw.js', windows = [], language = 'en-US') {
     const listeners = {};
     const shown = [];
     const opened = [];
     const cacheEntries = new Map();
     const self = {
         location: { href: url },
+        navigator: { language },
         addEventListener: (type, listener) => { listeners[type] = listener; },
         registration: { showNotification: async (title, options) => shown.push({ title, ...options }) },
         clients: {
@@ -73,9 +74,34 @@ test('channel mentions, actions and other lines', async () => {
 test('lines without content show no empty notification', async () => {
     const worker = loadWorker('https://chat.example.org/push-sw.js?name=MyNet');
     await worker.push(':bob!b@h PRIVMSG me :\x01VERSION\x01');
-    await worker.push('@time=2026-11-23T10:00:00.000Z;+draft/react=👍;+draft/reply=abc :bob!b@h TAGMSG me');
+    await worker.push('@time=2026-11-23T10:00:00.000Z;+typing=active :bob!b@h TAGMSG me');
     await worker.push(':irc.test MARKREAD #chan timestamp=2026-11-23T10:00:00.000Z');
     await worker.push(':irc.test FOO bar');
+    assert.equal(worker.shown.length, 0);
+});
+
+test('reactions name the emoji and do not replace the message notification', async () => {
+    const worker = loadWorker();
+    await worker.push('@+draft/react=👍;+reply=abc :bob!b@h TAGMSG me');
+    await worker.push('@+react=🎉;+draft/reply=abc :bob!b@h TAGMSG #Bridge');
+    assert.deepEqual(worker.shown.map(({ title, body, tag, data }) => ({ title, body, tag, target: data.target })), [
+        { title: 'bob', body: 'Reacted with 👍', tag: 'starchat:reaction:bob', target: 'bob' },
+        { title: 'bob in #Bridge', body: 'Reacted with 🎉', tag: 'starchat:reaction:#bridge', target: '#Bridge' },
+    ]);
+
+    const german = loadWorker(undefined, [], 'de-DE');
+    await german.push('@+draft/react=👍;+reply=abc :bob!b@h TAGMSG me');
+    assert.equal(german.shown[0].body, 'Hat mit 👍 reagiert');
+});
+
+test('incomplete, removed, muted and ignored reactions stay silent', async () => {
+    const worker = loadWorker();
+    await worker.filter({ muted: ['#quiet'], ignored: ['troll'] });
+    await worker.push('@+draft/react=👍 :bob!b@h TAGMSG me');
+    await worker.push(`@+draft/react=${'x'.repeat(33)};+reply=abc :bob!b@h TAGMSG me`);
+    await worker.push('@+draft/unreact=👍;+reply=abc :bob!b@h TAGMSG me');
+    await worker.push('@+draft/react=👍;+reply=abc :bob!b@h TAGMSG #Quiet');
+    await worker.push('@+draft/react=👍;+reply=abc :Troll!t@h TAGMSG me');
     assert.equal(worker.shown.length, 0);
 });
 

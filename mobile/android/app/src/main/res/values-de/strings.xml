@@ -6,6 +6,7 @@
     <string name="push_channel_mentions_description">Dein Name in einem Channel, Einladungen</string>
     <string name="push_channel_calls">Anrufe</string>
     <string name="push_channel_calls_description">Sprachanrufe von Freunden</string>
+    <string name="push_reaction">Hat mit %1$s reagiert</string>
     <string name="call_incoming_title">%1$s ruft an</string>
     <string name="call_incoming_text">Sprachanruf</string>
     <string name="call_accept">Annehmen</string>
