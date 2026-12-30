@@ -19,6 +19,7 @@ import { completionMixin } from './mixins/completion.js';
 import { draftsMixin } from './mixins/drafts.js';
 import { historyMixin } from './mixins/history.js';
 import { inputHistoryMixin } from './mixins/input-history.js';
+import { invitesMixin } from './mixins/invites.js';
 import { ircHandlerMixin } from './mixins/irc-handler.js';
 import { messageActionsMixin, QUICK_REACTIONS } from './mixins/message-actions.js';
 import { messageSearchMixin } from './mixins/message-search.js';
@@ -248,6 +249,8 @@ export function createChatComponent(options) {
         supportsMessageTags: false,
         supportsRedaction: false,
         supportsEchoMessage: false,
+        // From ISUPPORT
+        supportsWhox: false,
         multilineMaxBytes: 4096,
         multilineMaxLines: 0,
         multilineBatchById: {},
@@ -297,6 +300,7 @@ export function createChatComponent(options) {
         ...draftsMixin({ storageScope }),
         ...preferencesMixin({ storageScope, defaultQuitMessage }),
         ...ircHandlerMixin(),
+        ...invitesMixin(),
         ...uiMixin(),
         ...mobileMixin(),
         ...shortcutsMixin(),
@@ -585,6 +589,7 @@ export function createChatComponent(options) {
             this.isAuthenticated = false;
             this.performLogout = true;
             this._outgoingQueue = [];
+            this.channelInvites = [];
             if (notify) this.notifyHost('logout');
             // Still connected: modules can tell the server (e.g. WEBPUSH UNREGISTER)
             this.callModuleHook('loggingOut');
@@ -703,7 +708,7 @@ export function createChatComponent(options) {
         },
 
         updatePresence() {
-            if (this.isRegistered && this.currentChannel?.startsWith('#')) this.sendRaw(`WHO ${this.currentChannel}`);
+            if (this.isRegistered && this.currentChannel?.startsWith('#')) this.requestWho(this.currentChannel);
         },
 
         updateStatus(text) {

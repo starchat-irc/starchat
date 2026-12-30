@@ -7,9 +7,9 @@ const external = Object.keys(pkg.dependencies ?? {});
 export default defineConfig({
     build: {
         lib: {
-            entry: 'src/index.js',
+            entry: { starchat: 'src/index.js', core: 'src/core/index.js' },
             formats: ['es'],
-            fileName: 'starchat',
+            fileName: (format, name) => `${name}.js`,
         },
         rollupOptions: {
             external: (id) => external.some((name) => id === name || id.startsWith(`${name}/`)),

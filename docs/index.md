@@ -10,10 +10,10 @@ There is no central StarChat server. The client connects directly to the network
 
 `src/ui/` is the interface, built with Alpine.js and Bootstrap 5. Templates are in `src/ui/templates/`, texts in `src/i18n/`. [`mountChat()`](options.md) renders it into an element.
 
-Both are exported from the package, so the core can be used on its own:
+Both are exported from the package. `starchat/core` is only the core, without the interface and its dependencies:
 
 ```js
-import { connectWebSocket, parseIrcLine, saslPlain } from 'starchat';
+import { connectWebSocket, parseIrcLine, saslPlain } from 'starchat/core';
 ```
 
 `desktop/` and `mobile/` are the [desktop](desktop.md) and [Android](mobile.md) apps around the same chat.

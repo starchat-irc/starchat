@@ -1,6 +1,8 @@
-# IRCv3 support
+# IRCv3 client: supported capabilities
 
-StarChat requests these capabilities when the server offers them and falls back to plain IRC otherwise. It is developed against [Ergo](https://ergo.chat), which supports all of them.
+StarChat is an open source IRCv3 client for the web, the desktop and Android. This page lists the IRCv3 capabilities and client tags it supports.
+
+StarChat requests these capabilities when the server offers them and falls back to plain IRC otherwise. It is developed against [Ergo](https://ergo.chat).
 
 ## Capabilities
 
@@ -11,6 +13,14 @@ StarChat requests these capabilities when the server offers them and falls back 
 | `server-time` | Correct times in history. |
 | `echo-message` | Message IDs of own messages, to react, reply or delete. |
 | `account-tag` | The sender's account, so a nick alone is never trusted. |
+| `extended-join` | The account of others as soon as they join. |
+| `account-notify` | Others logging in or out while they share a channel with you. |
+| `setname` | Changed real names. Your own can be set with `/setname`. |
+| `multi-prefix` | All prefixes of a user, so someone with op and voice keeps the voice when the op is taken away. |
+| `chghost` | No quit and join lines when only the host of a user changes. |
+| `invite-notify` | A line in the channel when someone else is invited. Who gets it depends on the server, Ergo sends it to halfops and above. |
+| `extended-monitor` | Away state of friends who share no channel with you. |
+| `cap-notify` | Capabilities the server adds or removes while you are connected. A `sasl` that appears later is only used on the next connect. |
 | `batch` | History and multiline messages. |
 | `away-notify` | Away state in the nick list. |
 | `chathistory`, `draft/chathistory` | Earlier messages. |
@@ -20,6 +30,16 @@ StarChat requests these capabilities when the server offers them and falls back 
 | `draft/read-marker` | Read position shared across sessions. |
 | `draft/metadata-3`, `draft/metadata-2` | Avatars, status, display names (key `display-name`), pronouns (key `pronouns`), name colours (key `color`) and the voice chat a user is in (key `voice`). |
 | `draft/webpush`, `soju.im/webpush` | Push while no client is connected. Browsers need [`pushWorker`](options.md#push-notifications), apps the network feature `push`. |
+
+These need no capability:
+
+| Feature | Used for |
+|---------|----------|
+| WHOX | The accounts of everyone in a channel. |
+| `MONITOR` | Online state of friends. |
+| Bot mode (`BOT`) | The bot badge next to a name. |
+| Network icon (`draft/ICON`) | The icon on the server window button. |
+| Standard replies (`FAIL`, `WARN`, `NOTE`) | Shown in the server window. |
 
 Some ircds limit how often a client may set its own metadata (e.g. Ergo default 10 times in 2 minutes, shared by all sessions of an account), and every SET counts, also one that changes nothing. After connecting StarChat therefore asks for all its own keys in one `METADATA <nick> GET` (not limited) and only sets the keys whose local value differs from the server's: avatar, status, now playing and the voice marker are set or removed, for display name, pronouns and colour the server's value wins (see below). A key without an answer after 10 seconds is set as before. A value that is the same as on the server or already on its way is not sent again. StarChat sends a refused own value again after the time the server names in `FAIL METADATA RATE_LIMITED` (or the older numeric `775`), up to three times per key, with the value current then.
 

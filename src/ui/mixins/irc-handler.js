@@ -25,6 +25,9 @@ const PREFIX_MODES = { q: '~', a: '&', o: '@', h: '%', v: '+' };
 
 const EMPTY_PLAYING_VALUES = ['*', '-', 'none', 'null', 'undefined', '(none)', 'N/A'];
 
+/** Marks our own WHOX queries, replies to a WHO typed by the user have another token or none. */
+const WHOX_TOKEN = '743';
+
 /** Error numerics that only produce a status message. params[1] is usually the subject. */
 const ERROR_NUMERICS = {
     '401': (p) => `${p[1]}: No such nick/channel`,
@@ -120,7 +123,7 @@ const HISTORY_EVENT_LINES = {
 };
 
 /**
- * Text of a join/part/quit/kick/nick/topic line. Reasons and topics are appended
+ * Text of a join/part/quit/kick/nick/invite/topic line. Reasons and topics are appended
  * after translating, so text from other users is never read as a placeholder.
  */
 export function eventText(t, kind, { nick = '', account = '', target = '', newnick = '', reason = '', topic = '' } = {}) {
@@ -138,6 +141,8 @@ export function eventText(t, kind, { nick = '', account = '', target = '', newni
             return t('event_kicked', { target, nick }) + suffix;
         case 'nick':
             return t('event_nick', { nick, newnick });
+        case 'invite':
+            return t('event_invited', { nick, target });
         case 'topic':
             return `${t('event_topic', { nick })} ${topic || ''}`.trimEnd();
         default:
@@ -176,6 +181,7 @@ const COMMAND_HANDLERS = {
         this.nickname     = msg.params[0];
         this.isRegistered = true;
         this.networkIcon  = '';
+        this.supportsWhox = false;
         this._desiredNick = null;
         this._nickRetry   = 0;
         this.setConnectionState('connected');
@@ -193,9 +199,7 @@ const COMMAND_HANDLERS = {
 
         // Subscribe before joining: the server only sends the values of channel members
         // for keys that are already subscribed at JOIN time.
-        if (this.supportsMetadata) {
-            this.sendRaw(`METADATA * SUB ${this.metadataKeys().join(' ')}`);
-        }
+        this.subscribeMetadata();
 
         // JOIN confirmations during the initial join must not auto-switch the
         // channel. The last active channel is restored once all joins are done.
@@ -215,13 +219,7 @@ const COMMAND_HANDLERS = {
             this.requestHistoryLatest(nick);
             this.requestReadMarker(nick);
         });
-        if (this.supportsMetadata) {
-            // One GET for all own keys (not rate-limited), the answers decide what is set:
-            // always-on keeps metadata across reconnects, so most values are still there
-            this._ownProfileLoaded = false;
-            this.requestOwnMetadata();
-            this.loadOwnAvatar?.();
-        }
+        this.loadOwnMetadata();
         this.flushOutgoingQueue();
         // Onboarding: ask once per account whether the nick should stay online
         this.checkAlwaysOnPrompt?.();
@@ -324,21 +322,14 @@ const COMMAND_HANDLERS = {
         const channel  = (msg.params[1] || '').toLowerCase();
         const user     = msg.params[5];
         const flags    = msg.params[6] || '';
-        if (!channel.startsWith('#') || !user) return;
-        this.noteWhoFlags(user, flags);
-        const isAway   = flags.includes('G');
-        const role     = ['~', '&', '@', '%', '+'].find(r => flags.includes(r)) || '';
         const realname = (msg.params[7] || '').split(' ').slice(1).join(' ');
-        this.activeUsers.addUser(channel, user, null, realname);
-        this.updateFriendPresence?.(user, isAway ? 'away' : 'online');
-        const entry = this.activeUsers.getUser(channel, user);
-        if (entry) {
-            entry.role        = role;
-            entry.prefixModes = role ? [role] : [];
-            entry.isAway      = isAway;
-            entry.isOnline    = !isAway;
-        }
-        this.activeUsers.sort(channel);
+        this.applyWhoReply({ channel, nick: user, flags, realname });
+    },
+    '354'(msg) {
+        // Our WHOX fields (see requestWho): <me> <token> <channel> <nick> <flags> <account> :<realname>
+        const [, token, channel = '', nick, flags = '', account, realname = ''] = msg.params;
+        if (token !== WHOX_TOKEN) return;
+        this.applyWhoReply({ channel: channel.toLowerCase(), nick, flags, account: account && account !== '0' ? account : null, realname });
     },
     '353'(msg) {
         // <me> <symbol> <channel> :<names> (may arrive in multiple messages)
@@ -419,6 +410,7 @@ const COMMAND_HANDLERS = {
             }
             this.availableChannels.sort();
             this._joinedChannels.add(channel);
+            this.dismissInvite(channel);
             // Back in a lobby the user had left: it is joined automatically again from now on
             if (channel === this.lobbyChannel?.toLowerCase()) this.rememberLeftLobby(channel, false);
             this._pendingMetadataSync.add(channel);
@@ -492,6 +484,9 @@ const COMMAND_HANDLERS = {
     // ISUPPORT
     '005'(msg) {
         for (const token of msg.params.slice(1, msg.hasTrailing ? -1 : undefined)) {
+            // WHO with selected fields, the only way to get the accounts of everyone in a channel
+            if (token === 'WHOX' || token.startsWith('WHOX=')) this.supportsWhox = true;
+            if (token === '-WHOX') this.supportsWhox = false;
             if (token.startsWith('CLIENTTAGDENY=')) this.applyClientTagDeny(token.slice('CLIENTTAGDENY='.length));
             if (token.startsWith('VAPID=')) this.applyVapidKey?.(token.slice('VAPID='.length));
             // IRCv3 bot mode: the user mode that marks bots (usually B)
@@ -567,6 +562,21 @@ const COMMAND_HANDLERS = {
             this.updateStatus(`Nickname changed to ${newName}`);
             this.notifyHost('update-profile-name', { nickname: newName });
         }
+    },
+
+    // Invitations, also those of others with invite-notify
+    INVITE(msg) { this.handleInvite(msg); },
+
+    // Account and real name of others (account-notify, setname)
+    ACCOUNT(msg) {
+        const account = msg.params[0] && msg.params[0] !== '*' ? msg.params[0] : null;
+        this.activeUsers.setAccount(msg.nick, account);
+        if (sameNick(this.profileCard?.nick, msg.nick)) this.profileCard.account = account;
+    },
+    SETNAME(msg) {
+        const realname = msg.params[0] || '';
+        this.activeUsers.setRealname(msg.nick, realname);
+        if (sameNick(this.profileCard?.nick, msg.nick)) this.profileCard.realname = realname;
     },
 
     // Away
@@ -907,6 +917,64 @@ export function ircHandlerMixin() {
             const activeIndex = this._metadataSyncQueue.indexOf(this.currentChannel);
             const [channel] = this._metadataSyncQueue.splice(Math.max(activeIndex, 0), 1);
             if (channel && this.canSendChat()) this.sendRaw(`METADATA ${channel} SYNC`);
+        },
+
+        /** Ask who is in the channel, with WHOX including the accounts. */
+        requestWho(channel) {
+            // %: token, channel, nick, flags, account, real name
+            this.sendRaw(this.supportsWhox ? `WHO ${channel} %tcnfar,${WHOX_TOKEN}` : `WHO ${channel}`);
+        },
+
+        /** One user from a WHO or WHOX reply. A plain WHO has no account (undefined). */
+        applyWhoReply({ channel, nick, flags, account, realname }) {
+            if (!channel.startsWith('#') || !nick) return;
+            this.noteWhoFlags(nick, flags);
+            const isAway = flags.includes('G');
+            this.activeUsers.addUser(channel, nick, account, realname);
+            this.updateFriendPresence?.(nick, isAway ? 'away' : 'online');
+            this.activeUsers.setPrefixesFromFlags(channel, nick, flags);
+            const entry = this.activeUsers.getUser(channel, nick);
+            if (entry) {
+                entry.isAway   = isAway;
+                entry.isOnline = !isAway;
+            }
+            this.activeUsers.sort(channel);
+        },
+
+        subscribeMetadata() {
+            if (this.supportsMetadata) this.sendRaw(`METADATA * SUB ${this.metadataKeys().join(' ')}`);
+        },
+
+        /**
+         * One GET for all own keys (not rate-limited), the answers decide what is set:
+         * always-on keeps metadata across reconnects, so most values are still there.
+         */
+        loadOwnMetadata() {
+            if (!this.supportsMetadata) return;
+            this._ownProfileLoaded = false;
+            this.requestOwnMetadata();
+            this.loadOwnAvatar?.();
+        },
+
+        /**
+         * The server enabled more capabilities while connected (CAP NEW). Before the
+         * registration there is nothing to do, 001 asks for everything.
+         *
+         * @param {string[]} names
+         */
+        onCapabilitiesAdded(names) {
+            if (!this.isRegistered) return;
+            if (names.some(name => name.startsWith('draft/metadata-'))) {
+                this.subscribeMetadata();
+                this.loadOwnMetadata();
+                this._metadataSyncQueue.push(...this._joinedChannels);
+                this.scheduleMetadataSync();
+            }
+            if (names.some(name => name === 'chathistory' || name === 'draft/chathistory') && this.isChatTarget()) {
+                this.requestHistoryLatest(this.currentChannel);
+            }
+            // Prefixes, accounts and away states of the open channel
+            this.updatePresence();
         },
 
         handleMessage(event) {

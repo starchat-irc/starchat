@@ -1,18 +1,23 @@
-const PREFIX_PATTERN = /^[~&@%+]/;
+/** One prefix, or all of them with multi-prefix ("@+nick"). */
+const PREFIX_PATTERN = /^[~&@%+]+/;
 const rolePriority = { '~': 1, '&': 2, '@': 3, '%': 4, '+': 5, '': 6 };
 const roleOrder = ['~', '&', '@', '%', '+'];
 
 /** Values some clients and bots send for "nothing" in the playing metadata. */
 const EMPTY_PLAYING_VALUES = ['*', '-', 'none', 'null', 'undefined', '(none)', 'N/A'];
 
+function highestRole(prefixes) {
+    return roleOrder.find((prefix) => prefixes.includes(prefix)) || '';
+}
+
 function compareUsers(a, b) {
     return rolePriority[a.role] - rolePriority[b.role] || a.name.localeCompare(b.name);
 }
 
-function createUser(name, { role = '', account = null, realname = '' } = {}) {
+function createUser(name, { prefixes = [], account = null, realname = '' } = {}) {
     return {
-        role,
-        prefixModes: role ? [role] : [],
+        role: highestRole(prefixes),
+        prefixModes: prefixes,
         name,
         isTyping: false,
         isAway: false,
@@ -60,19 +65,19 @@ export function UserManager(store) {
             return this.get(channel).find((u) => u.name === name);
         },
 
-        /** Merge a NAMES reply ("@op", "+voice", "plain") into the channel. */
+        /** Merge a NAMES reply ("@op", "+voice", "@+both", "plain") into the channel. */
         updateUserList(channel, userList) {
             this.ensureChannel(channel);
             const existing = store.get()[channel];
 
             userList.forEach((user) => {
-                const role = PREFIX_PATTERN.test(user) ? user[0] : '';
+                const prefixes = [...(user.match(PREFIX_PATTERN)?.[0] || '')];
                 const name = user.replace(PREFIX_PATTERN, '');
                 const found = existing.find((u) => u.name === name);
                 if (found) {
-                    if (role) { found.role = role; found.prefixModes = [role]; }
+                    if (prefixes.length) { found.role = highestRole(prefixes); found.prefixModes = prefixes; }
                 } else {
-                    existing.push(createUser(name, { role }));
+                    existing.push(createUser(name, { prefixes }));
                 }
             });
         },
@@ -89,18 +94,28 @@ export function UserManager(store) {
                 } else {
                     user.prefixModes = user.prefixModes.filter((prefix) => prefix !== role);
                 }
-                user.role = roleOrder.find((prefix) => user.prefixModes.includes(prefix)) || '';
+                user.role = highestRole(user.prefixModes);
                 this.flush(channel);
             }
         },
 
-        addUser(channel, name, account = null, realname = '') {
+        /** Prefixes from the flags of a WHO reply ("H@+"), they replace the known ones. */
+        setPrefixesFromFlags(channel, name, flags) {
+            const user = this.getUser(channel, name);
+            if (!user) return;
+            user.prefixModes = roleOrder.filter((prefix) => flags.includes(prefix));
+            user.role = highestRole(user.prefixModes);
+        },
+
+        /** @param {string|null} [account] null: not logged in, undefined: unknown, a known account is kept */
+        addUser(channel, name, account = undefined, realname = '') {
             this.ensureChannel(channel);
             const existing = this.getUser(channel, name);
             if (!existing) {
                 store.get()[channel].push(createUser(name, { account, realname }));
             } else {
-                Object.assign(existing, { account, realname });
+                existing.realname = realname;
+                if (account !== undefined) existing.account = account;
             }
 
             this.flush(channel);
@@ -123,6 +138,15 @@ export function UserManager(store) {
                 user.isTyping = isTyping;
                 this.flush(channel);
             }
+        },
+
+        /** @param {string|null} account null when the user logged out */
+        setAccount(name, account) {
+            this.updateEverywhere(name, (user) => { user.account = account; });
+        },
+
+        setRealname(name, realname) {
+            this.updateEverywhere(name, (user) => { user.realname = realname; });
         },
 
         setAway(name, isAway) {

@@ -34,6 +34,9 @@
             <i class="bi bi-at"></i><span x-text="selectedUser"></span>
         </div>
         <div class="profile-card-pronouns" x-show="pronouns(selectedUser)" x-text="pronouns(selectedUser)"></div>
+        <div class="profile-card-realname" x-show="profileCardRealname()" title="{{ t('profile_realname') }}">
+            <i class="bi bi-person-vcard"></i> <span x-text="profileCardRealname()"></span>
+        </div>
         <div class="profile-card-sub">
             <template x-if="profileCard.account">
                 <span><i class="bi bi-person-check"></i> <span x-text="profileCard.account"></span></span>

@@ -428,3 +428,100 @@ test('the network icon is removed by -draft/ICON and on a new connection', () =>
     receive(':irc.test 001 me :Welcome');
     assert.equal(chat.networkIcon, '');
 });
+
+// WHO, accounts and real names
+
+test('with WHOX the accounts of everyone in the channel are known', () => {
+    const { chat, sent, receive } = joinedChat();
+    receive(':irc.test 005 me WHOX :are supported by this server');
+    chat.requestWho('#chan');
+    assert.equal(sent.at(-1), 'WHO #chan %tcnfar,743');
+
+    receive(':irc.test 354 me 743 #chan bob G@+ bobaccount :Bob Real');
+    receive(':irc.test 354 me 743 #chan eve H 0 :Eve');
+    const bob = chat.activeUsers.getUser('#chan', 'bob');
+    assert.equal(bob.account, 'bobaccount');
+    assert.equal(bob.realname, 'Bob Real');
+    assert.equal(bob.role, '@');
+    assert.deepEqual(bob.prefixModes, ['@', '+']);
+    assert.equal(bob.isAway, true);
+    assert.equal(chat.activeUsers.getUser('#chan', 'eve').account, null);
+});
+
+test('WHOX replies to a query of the user are left alone', () => {
+    const { chat, receive } = joinedChat();
+    receive(':irc.test 354 me 1 #chan bob H bobaccount :Bob');
+    assert.equal(chat.activeUsers.getUser('#chan', 'bob'), undefined);
+});
+
+test('a plain WHO keeps the account known from the JOIN', () => {
+    const { chat, sent, receive } = joinedChat();
+    receive(':bob!u@h JOIN #chan bobaccount :Bob Real');
+    chat.requestWho('#chan');
+    assert.equal(sent.at(-1), 'WHO #chan');
+    receive(':irc.test 352 me #chan u h irc.test bob H :0 Bob Real');
+    assert.equal(chat.activeUsers.getUser('#chan', 'bob').account, 'bobaccount');
+});
+
+test('ACCOUNT and SETNAME update the user and an open profile card', () => {
+    const { chat, receive } = joinedChat({ state: { profileCard: { nick: 'Bob', account: null, realname: '' } } });
+    receive(':bob!u@h JOIN #chan * :Old');
+    receive(':bob!u@h ACCOUNT bobaccount');
+    receive(':bob!u@h SETNAME :New Name');
+    const bob = chat.activeUsers.getUser('#chan', 'bob');
+    assert.equal(bob.account, 'bobaccount');
+    assert.equal(bob.realname, 'New Name');
+    assert.equal(chat.profileCard.account, 'bobaccount');
+    assert.equal(chat.profileCard.realname, 'New Name');
+
+    receive(':bob!u@h ACCOUNT *');
+    assert.equal(chat.activeUsers.getUser('#chan', 'bob').account, null);
+});
+
+// Invitations
+
+test('an invitation can be accepted, the JOIN removes it', () => {
+    const { chat, sent, receive } = joinedChat();
+    receive(':bob!u@h INVITE me #Secret');
+    assert.deepEqual(chat.channelInvites, [{ channel: '#Secret', nick: 'bob' }]);
+
+    chat.acceptInvite('#Secret');
+    assert.deepEqual(chat.channelInvites, []);
+    assert.equal(sent.at(-1), 'JOIN #Secret');
+
+    receive(':eve!u@h INVITE me #other');
+    receive(':me!u@h JOIN #other');
+    assert.deepEqual(chat.channelInvites, []);
+});
+
+test('repeated, ignored and old invitations do not pile up', () => {
+    const { chat, receive } = joinedChat();
+    receive(':bob!u@h INVITE me #a');
+    receive(':eve!u@h INVITE me #A');
+    assert.deepEqual(chat.channelInvites, [{ channel: '#A', nick: 'eve' }]);
+
+    for (const channel of ['#b', '#c', '#d']) receive(`:bob!u@h INVITE me ${channel}`);
+    assert.deepEqual(chat.channelInvites.map(invite => invite.channel), ['#b', '#c', '#d']);
+
+    chat.ignoreUser('troll');
+    receive(':troll!u@h INVITE me #troll');
+    receive(':irc.test BATCH +h chathistory bob');
+    receive('@batch=h :bob!u@h INVITE me #old');
+    receive(':bob!u@h INVITE me #chan');
+    assert.deepEqual(chat.channelInvites.map(invite => invite.channel), ['#b', '#c', '#d']);
+});
+
+test('invitations of others are a line in the channel', () => {
+    const { chat, receive } = joinedChat();
+    receive(':bob!u@h INVITE eve #chan');
+    assert.equal(chat.messageManager.get('#chan').at(-1).text, 'bob invited eve to the channel');
+    assert.deepEqual(chat.channelInvites, []);
+});
+
+test('metadata that is enabled while connected is subscribed and loaded', () => {
+    const { chat, sent } = joinedChat();
+    chat.supportsMetadata = true;
+    chat.onCapabilitiesAdded(['draft/metadata-3']);
+    assert.ok(sent.some(line => line.startsWith('METADATA * SUB ')));
+    assert.ok(sent.some(line => /^METADATA (me|\*) GET /.test(line)));
+});

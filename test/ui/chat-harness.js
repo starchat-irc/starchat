@@ -13,6 +13,7 @@ import { channelManagementMixin, createChannelManagementState } from '../../src/
 import { displayNamesMixin } from '../../src/ui/mixins/display-names.js';
 import { draftsMixin } from '../../src/ui/mixins/drafts.js';
 import { historyMixin } from '../../src/ui/mixins/history.js';
+import { invitesMixin } from '../../src/ui/mixins/invites.js';
 import { ircHandlerMixin } from '../../src/ui/mixins/irc-handler.js';
 import { messageActionsMixin } from '../../src/ui/mixins/message-actions.js';
 import { navigationMixin } from '../../src/ui/mixins/navigation.js';
@@ -65,6 +66,7 @@ export function createTestChat({ features = [], storageScope = '', state = {} } 
         displayNamesMixin(),
         profileMetadataMixin(),
         ircHandlerMixin(),
+        invitesMixin(),
         {
             stores,
             nickname: 'me',

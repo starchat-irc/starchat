@@ -53,11 +53,6 @@
                            x-cloak
                            title="{{ t('voice_in_channel') }}"
                            aria-label="{{ t('voice_in_channel') }}"></i>
-
-                        <span x-show="user.account"
-                              class="text-muted ms-1 text-truncate"
-                              x-text="'(' + user.account + ')'"
-                              :title="user.account"></span>
                     </div>
                     <!-- Second line only when there is something to show, rows without it stay compact -->
                     <div class="mt-1 user-activity" x-show="(user.playing && user.playing.trim()) || userStatus(user.name)" x-cloak>

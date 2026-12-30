@@ -11,6 +11,7 @@ Commands start with `/` in the input field. Anything not listed here can be sent
 | `/msg <nick> <text>` | Send a direct message and open the conversation. Messages to services (NickServ, ChanServ, ...) go to the server window. |
 | `/me <text>` | Action message. |
 | `/nick <newnick>` | Change your nick. |
+| `/setname <name>` | Change your real name, which others see in your profile card and in WHOIS. Spaces are allowed. Needs `setname` on the server. |
 | `/displayname [name]` | Set your display name. Without a name it is removed. Needs `draft/metadata-3` on the server. |
 | `/pronouns [text]` | Set the pronouns shown in your profile card. Without text they are removed. Needs `draft/metadata-3` on the server. |
 | `/color [#rrggbb]` | Set the colour others see your name in. Without a colour it is removed. Needs `draft/metadata-3` on the server. |

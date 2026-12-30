@@ -1,7 +1,20 @@
 {
     "name": "starchat",
     "version": "0.2.0",
-    "description": "IRCv3 web and desktop client",
+    "description": "Open source IRCv3 client for the web, the desktop and Android",
+    "keywords": [
+        "irc",
+        "ircv3",
+        "irc-client",
+        "ircv3-client",
+        "webchat",
+        "web-irc",
+        "chat",
+        "chat-client",
+        "websocket",
+        "ergo"
+    ],
+    "homepage": "https://getstarchat.net/",
     "license": "MIT",
     "type": "module",
     "repository": {
@@ -29,6 +42,7 @@
     "module": "./dist/starchat.js",
     "exports": {
         ".": "./dist/starchat.js",
+        "./core": "./dist/core.js",
         "./theme.css": "./src/ui/theme.css",
         "./push-sw.js": "./src/push-sw.js"
     },

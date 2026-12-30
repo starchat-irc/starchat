@@ -234,7 +234,8 @@ export function navigationMixin() {
             this.scheduleChatStateSave?.();
 
             if (this.isRegistered && channel !== 'Server') {
-                this.sendRaw(`WHO ${channel}`);
+                if (channel.startsWith('#')) this.requestWho(channel);
+                else this.sendRaw(`WHO ${channel}`);
                 this.requestHistoryLatest(channel);
                 this.prioritizeHistory(channel); // still waiting in the queue? load it next
             }

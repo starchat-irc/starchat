@@ -9,15 +9,22 @@ The section of a released version is the text of its GitHub release, so it is wr
 ## [Unreleased]
 
 ### Added
-- Push notifications for reactions, and for replies in channels that do not mention you, in the browser and the Android app. The network needs a supported ircd, such as Ergo newer than 2.19.1 with `webpush.tags.send-replies: true`.
+- `starchat/core`: the IRC core without the interface as its own import, for pages that bring their own UI. It loads neither Bootstrap nor Alpine.js nor LiveKit.
+- `extended-join`: the account of others is known as soon as they join, and the join line in the channel shows it.
+- When someone invites you to a channel, a bar above the chat shows it with a button to join. Before, invitations were not shown at all. With `invite-notify` you also see when others are invited to your channel (on Ergo from halfop up).
+- The profile card shows the real name when it is not just the nick. `/setname` changes your own on servers with `setname`.
+- More IRCv3: `account-notify`, `cap-notify`, `chghost`, `extended-monitor`, `multi-prefix`, `setname` and WHOX. The away state of friends is now also updated without a common channel, and a changed host no longer looks like a quit and a join. What each one is used for is in the [IRCv3 docs](https://getstarchat.net/docs/ircv3.html).
+- Push notifications for reactions, and for replies in channels that do not mention you, in the browser and the Android app. The network needs a supported ircd, such as Ergo newer than 2.19 with `webpush.tags.send-replies: true`.
 - Building the mobile app: `STARCHAT_KEYSTORE_PROPERTIES` names the file with the signing key, so every edition can keep its own.
 
 ### Changed
 - Desktop and mobile app: when the server rejects the stored account login (over SASL or the token login of the network's API), the chat stays connected as a guest instead of going back to the login dialog. The server window says that the login failed and shows the server's reply, and the desktop app shows the reply in its dialog for new credentials. Reconnects stay guest until the next login.
 - Desktop app: "Continue as guest" in that dialog connects as guest and opens the server window.
+- The nick list no longer shows the account behind the name. It is in the profile card.
 - A login typed into the login dialog that the server rejects shows the server's reply next to the error, and the dialog offers "Connect as guest".
 
 ### Fixed
+- Someone with op and voice lost the voice in the nick list when the op was taken away.
 - Desktop app: the chosen theme is applied when a chat starts. Before, the chat often missed it at startup and followed the system colours, so parts of the window were light and others dark.
 
 ## [0.2.0] - 2026-12-01

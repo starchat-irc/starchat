@@ -440,6 +440,11 @@ function capRequestAfter(...lsLines) {
     return socket.sent.find((line) => line.startsWith('CAP REQ')) || '';
 }
 
+test('the accounts of others are requested for messages and joins', () => {
+    const request = capRequestAfter(':irc.test CAP * LS :extended-join account-tag');
+    assert.equal(request, 'CAP REQ :account-tag extended-join\r\n');
+});
+
 test('a multiline CAP LS is collected before the request', () => {
     const request = capRequestAfter(
         ':irc.test CAP * LS * :batch server-time',
@@ -495,4 +500,71 @@ test('a CAP NAK ends the negotiation', () => {
     capRequestAfter(':irc.test CAP * LS :batch');
     sockets.at(-1).receive(':irc.test CAP * NAK :batch');
     assert.equal(sockets.at(-1).sent.at(-1), 'CAP END\r\n');
+});
+
+// cap-notify
+
+/** Registered with the given capabilities enabled. */
+function registeredWith(caps, options = {}) {
+    const socket = connect(options);
+    socket.open();
+    socket.receive(`:irc.test CAP * LS :${caps}`);
+    socket.receive(`:irc.test CAP * ACK :${caps}`);
+    socket.receive(':irc.test 001 alice :Welcome');
+    socket.sent.length = 0;
+    return socket;
+}
+
+test('capabilities that appear later are requested and added to the enabled ones', () => {
+    const added = [];
+    ctx.onCapabilitiesAdded = (names) => added.push(...names);
+    const socket = registeredWith('batch message-tags');
+    socket.receive(':irc.test CAP alice NEW :draft/chathistory foo');
+    assert.deepEqual(socket.sent, ['CAP REQ :draft/chathistory\r\n']);
+
+    socket.receive(':irc.test CAP alice ACK :draft/chathistory');
+    assert.equal(ctx.supportsChathistory, true);
+    assert.equal(ctx.supportsMessageTags, true, 'enabled before, still enabled');
+    assert.deepEqual(added, ['draft/chathistory']);
+    assert.equal(socket.sent.length, 1, 'no second CAP END');
+});
+
+test('removed capabilities are switched off', () => {
+    const socket = registeredWith('message-tags draft/read-marker');
+    socket.receive(':irc.test CAP alice DEL :draft/read-marker');
+    assert.equal(ctx.supportsReadMarker, false);
+    assert.equal(ctx.supportsMessageTags, true);
+    assert.deepEqual(socket.sent, []);
+});
+
+test('a second version of an enabled capability is not requested', () => {
+    const socket = registeredWith('draft/metadata-2');
+    socket.receive(':irc.test CAP alice NEW :draft/metadata-3');
+    assert.deepEqual(socket.sent, []);
+    assert.equal(ctx.metadataVersion, 2);
+});
+
+test('sasl that appears after the registration starts no login', () => {
+    const socket = registeredWith('batch', { sasl: saslPlain('alice', 'secret') });
+    socket.receive(':irc.test CAP alice NEW :sasl=PLAIN');
+    assert.deepEqual(socket.sent, []);
+});
+
+test('a chat message containing CAP changes nothing', () => {
+    const socket = registeredWith('message-tags');
+    socket.receive(':bob!u@h PRIVMSG #chan :x CAP DEL message-tags');
+    socket.receive(':bob!u@h PRIVMSG CAP DEL :message-tags');
+    assert.equal(ctx.supportsMessageTags, true);
+});
+
+test('NEW during the login does not disturb it', () => {
+    const socket = connect({ sasl: saslPlain('alice', 'secret') });
+    socket.open();
+    socket.receive(':irc.test CAP * LS :sasl');
+    socket.receive(':irc.test CAP * ACK :sasl');
+    const sent = socket.sent.length;
+    socket.receive(':irc.test CAP * NEW :batch');
+    assert.equal(socket.sent.length, sent);
+    socket.receive('AUTHENTICATE +');
+    assert.match(socket.sent.at(-1), /^AUTHENTICATE /);
 });

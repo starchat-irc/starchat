@@ -116,6 +116,7 @@
     "profile_characters": "Charaktere",
     "profile_mutual_communities": "Gemeinsame Communities",
     "profile_account": "Account",
+    "profile_realname": "Realname",
     "profile_no_account": "Nicht angemeldet",
     "profile_offline": "Nicht online",
     "profile_away": "Abwesend",
@@ -624,5 +625,9 @@
     "event_quit": ":nick hat den Chat verlassen",
     "event_kicked": ":target wurde von :nick gekickt",
     "event_nick": ":nick heißt jetzt :newnick",
+    "event_invited": ":nick hat :target in den Channel eingeladen",
+    "invite_received": ":nick hat dich in :channel eingeladen",
+    "invite_join": "Beitreten",
+    "invite_dismiss": "Ausblenden",
     "event_topic": ":nick hat das Topic geändert:"
 }

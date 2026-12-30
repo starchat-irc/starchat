@@ -1,6 +1,6 @@
 # StarChat
 
-An IRCv3 client for the web and the desktop. [Website](https://getstarchat.net) · [Web demo](https://getstarchat.net/demo/) · [Documentation](https://getstarchat.net/docs/)
+An open source IRCv3 client for the web, the desktop and Android. [Website](https://getstarchat.net) · [Web demo](https://getstarchat.net/demo/) · [Documentation](https://getstarchat.net/docs/)
 
 StarChat connects directly to the IRC network the user picks. There is no central StarChat server. It works on any network that offers IRC over WebSocket (and TCP + TLS in downloadable clients), and uses IRCv3 where the server supports it: history, reactions, replies, typing indicators, read markers, multiline messages, avatars and push notifications.
 

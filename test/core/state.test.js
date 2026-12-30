@@ -201,3 +201,22 @@ test('alpineStore reads and writes through Alpine.store', () => {
     users.addUser('#a', 'bob');
     assert.equal(stores.users['#a'][0].name, 'bob');
 });
+
+test('multi-prefix: all prefixes are read, the nick stays clean', () => {
+    const users = UserManager(createPlainStore());
+    users.updateUserList('#chan', ['@+bob', 'eve']);
+    assert.equal(users.getUser('#chan', 'bob').role, '@');
+
+    users.updateUserRole('#chan', 'bob', '@', false);
+    assert.equal(users.getUser('#chan', 'bob').role, '+', 'the voice is still there');
+    assert.equal(users.getUser('#chan', 'eve').role, '');
+});
+
+test('an unknown account keeps the known one, null removes it', () => {
+    const users = UserManager(createPlainStore());
+    users.addUser('#a', 'bob', 'bobaccount', 'Bob');
+    users.addUser('#a', 'bob', undefined, 'Bob');
+    assert.equal(users.getUser('#a', 'bob').account, 'bobaccount');
+    users.addUser('#a', 'bob', null, 'Bob');
+    assert.equal(users.getUser('#a', 'bob').account, null);
+});

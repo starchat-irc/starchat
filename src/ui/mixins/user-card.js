@@ -127,6 +127,13 @@ export function userCardMixin() {
             this.$nextTick(() => this.positionUserMenu());
         },
 
+        /** Real name from WHOIS. Many clients send the nick there, that is not worth a line. */
+        profileCardRealname() {
+            const realname = normalizeStatus(this.profileCard.realname);
+            const shown = [this.selectedUser, this.profileCard.nick, this.shownName(this.selectedUser)];
+            return shown.some(name => String(name || '').toLowerCase() === realname.toLowerCase()) ? '' : realname;
+        },
+
         profileCardAvatar() {
             return this.avatarUrl(this.selectedUser) || this.profileCardProfileAvatar?.() || '';
         },

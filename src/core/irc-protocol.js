@@ -10,6 +10,11 @@ const SASL_NEGOTIATION_TIMEOUT_MS = 20000;
 /** SASL payloads are sent in chunks of this size; a payload filling the last chunk exactly is ended with "+". */
 export const SASL_CHUNK_SIZE = 400;
 
+/** Capabilities of a CAP line that is split at spaces. A "*" before the list announces more lines. */
+function capList(parts) {
+    return parts.slice(parts[4] === '*' ? 5 : 4).join(' ').replace(/^:/, '').split(' ').filter(Boolean);
+}
+
 const readValue = (value) => (typeof value === 'function' ? value() : value);
 
 /**
@@ -83,7 +88,8 @@ export function nextReconnectDelay(ctx) {
  * @param {string} options.nickname
  * @param {SaslMechanism|null} [options.sasl] Log in with SASL; without it the client registers as a guest.
  * @param {Object} options.ctx Receives the negotiated capabilities (supportsChathistory, metadataVersion, ...)
- *   and optional callbacks: setConnectionState, onCapabilities({ offered, enabled }), onSaslFailure(numeric, reason).
+ *   and optional callbacks: setConnectionState, onCapabilities({ offered, enabled }), onSaslFailure(numeric, reason),
+ *   onCapabilitiesAdded(names) for capabilities the server enabled after the registration (cap-notify).
  *   ctx.saslRejected skips the login (set after a rejected one).
  * @param {(line: string) => void} options.sendLine
  * @param {() => void} options.closeTransport
@@ -102,6 +108,7 @@ export function createProtocolHandler({
     let capRequested = false;
     let capTimeout = null;
     const offeredCaps = new Set();
+    const enabledCaps = new Set();
     const capValues = {};
     // After a rejected login the reconnects of this session register as guest (see onSaslFailure)
     const wantsSasl = !!sasl && !ctx.saslRejected;
@@ -141,6 +148,128 @@ export function createProtocolHandler({
         capNegotiationComplete = true;
     }
 
+    /** Remember offered capabilities ("name" or "name=value") and return their names. */
+    function noteOfferedCaps(tokens) {
+        return tokens.map((token) => {
+            const eqIndex = token.indexOf('=');
+            const name = eqIndex === -1 ? token : token.slice(0, eqIndex);
+            offeredCaps.add(name);
+            if (eqIndex !== -1) {
+                capValues[name] = token.slice(eqIndex + 1);
+            }
+            return name;
+        });
+    }
+
+    /** Capabilities to request: offered by the server, used by us and not enabled yet. */
+    function wantedCaps() {
+        // Several names for the same thing: the first one offered, unless one is enabled already
+        const oneOf = (...names) => (names.some((name) => enabledCaps.has(name))
+            ? null
+            : names.find((name) => offeredCaps.has(name)));
+
+        return [
+            'batch',
+            'away-notify',
+            'message-tags',
+            // Account of the sender on every message, so a nick alone is never trusted
+            'account-tag',
+            // Account and real name of others already in their JOIN
+            'extended-join',
+            // Others logging in or out while they are in a channel with us
+            'account-notify',
+            // All prefixes of a user (@+nick), so a voice is not lost when the op is taken away
+            'multi-prefix',
+            // away-notify and the like also for friends (MONITOR) without a common channel
+            'extended-monitor',
+            // Invitations of others to our channels
+            'invite-notify',
+            // Changed real names
+            'setname',
+            // Without it a changed host looks like a quit and a join. Hosts are not shown, so
+            // the CHGHOST line itself needs no handling.
+            'chghost',
+            'server-time',
+            // Own messages come back with their msgid (needed to react to, reply to or delete them)
+            'echo-message',
+            'draft/message-redaction',
+            oneOf('chathistory', 'draft/chathistory'),
+            // History replays JOIN/PART/QUIT/... as real events instead of service text
+            'draft/event-playback',
+            // metadata-3 (e.g. Ergo >= 2.19) when offered, otherwise metadata-2 (older Ergo, other servers)
+            oneOf('draft/metadata-3', 'draft/metadata-2'),
+            'draft/multiline',
+            // Read position shared by all sessions of the account
+            'draft/read-marker',
+            // Push for DMs and mentions while no client is connected (older Ergo: soju.im/webpush)
+            oneOf('draft/webpush', 'soju.im/webpush'),
+            wantsSasl ? 'sasl' : null,
+        ].filter((cap) => cap && offeredCaps.has(cap) && !enabledCaps.has(cap));
+    }
+
+    /** Take over the capabilities of an ACK. A leading "-" means the capability is off now. */
+    function applyAck(tokens) {
+        for (const token of tokens) {
+            const name = token.split('=')[0];
+            if (name.startsWith('-')) enabledCaps.delete(name.slice(1));
+            else enabledCaps.add(name);
+        }
+        publishCaps();
+    }
+
+    /** Write the enabled capabilities to ctx. */
+    function publishCaps() {
+        ctx.supportsChathistory = enabledCaps.has('chathistory') || enabledCaps.has('draft/chathistory');
+        ctx.metadataVersion = enabledCaps.has('draft/metadata-3') ? 3 : (enabledCaps.has('draft/metadata-2') ? 2 : 0);
+        ctx.supportsMetadata = ctx.metadataVersion > 0;
+        ctx.supportsMessageTags = enabledCaps.has('message-tags');
+        ctx.supportsEchoMessage = enabledCaps.has('echo-message');
+        ctx.supportsRedaction = enabledCaps.has('draft/message-redaction');
+        ctx.supportsReadMarker = enabledCaps.has('draft/read-marker');
+        ctx.supportsWebpush = enabledCaps.has('draft/webpush') || enabledCaps.has('soju.im/webpush');
+
+        ctx.supportsMultiline = enabledCaps.has('draft/multiline');
+        if (ctx.supportsMultiline) {
+            const multilineParams = Object.fromEntries(
+                (capValues['draft/multiline'] || '').split(',').filter(Boolean).map((pair) => pair.split('='))
+            );
+            ctx.multilineMaxBytes = parseInt(multilineParams['max-bytes'], 10) || 4096;
+            ctx.multilineMaxLines = parseInt(multilineParams['max-lines'], 10) || 0;
+        }
+
+        ctx.onCapabilities?.({ offered: [...offeredCaps].sort(), enabled: [...enabledCaps].sort() });
+    }
+
+    /**
+     * Capabilities that come and go while connected (cap-notify, part of CAP LS 302).
+     *
+     * @param {string} subcommand NEW, DEL or ACK
+     * @param {string[]} tokens
+     */
+    function onCapChange(subcommand, tokens) {
+        if (subcommand === 'NEW') {
+            const added = new Set(noteOfferedCaps(tokens));
+            // During the negotiation the request is still to come or already on its way.
+            // The login only happens while connecting, so no "sasl" afterwards.
+            if (!capNegotiationComplete) return;
+            const request = wantedCaps().filter((cap) => added.has(cap) && cap !== 'sasl');
+            if (request.length > 0) sendLine(`CAP REQ :${request.join(' ')}`);
+            else publishCaps();
+        } else if (subcommand === 'DEL') {
+            for (const name of tokens) {
+                offeredCaps.delete(name);
+                enabledCaps.delete(name);
+                delete capValues[name];
+            }
+            publishCaps();
+        } else if (subcommand === 'ACK') {
+            const before = new Set(enabledCaps);
+            applyAck(tokens);
+            const added = [...enabledCaps].filter((name) => !before.has(name));
+            if (added.length > 0) ctx.onCapabilitiesAdded?.(added);
+        }
+    }
+
     function registerUser() {
         if (registrationSent) return;
         sendLine(`NICK ${nickname}`);
@@ -176,52 +305,21 @@ export function createProtocolHandler({
             return;
         }
 
+        // :<server> CAP <nick> <subcommand> [*] :<capabilities>
+        if (messageWithoutTags.startsWith(':') && parts[1] === 'CAP') {
+            const isChange = parts[3] === 'NEW' || parts[3] === 'DEL';
+            if (isChange || (capNegotiationComplete && parts[3] === 'ACK')) onCapChange(parts[3], capList(parts));
+            if (isChange && !capNegotiationComplete) return;
+        }
+
         if (!capNegotiationComplete && messageWithoutTags.startsWith(':') && messageWithoutTags.includes(' CAP ')) {
             clearCapTimeout();
             if (parts[3] === 'LS' && !capRequested) {
                 const isMultiline = parts[4] === '*';
-                const capsStartIndex = isMultiline ? 5 : 4;
-                const capTokens = parts.slice(capsStartIndex).join(' ').replace(/^:/, '').trim().split(' ').filter(Boolean);
-                capTokens.forEach((token) => {
-                    const eqIndex = token.indexOf('=');
-                    const name = eqIndex === -1 ? token : token.slice(0, eqIndex);
-                    offeredCaps.add(name);
-                    if (eqIndex !== -1) {
-                        capValues[name] = token.slice(eqIndex + 1);
-                    }
-                });
+                noteOfferedCaps(capList(parts));
 
                 if (!isMultiline) {
-                    const preferredMetadataCap = offeredCaps.has('draft/metadata-3')
-                        ? 'draft/metadata-3'
-                        : (offeredCaps.has('draft/metadata-2') ? 'draft/metadata-2' : null);
-                    const preferredHistoryCap = offeredCaps.has('chathistory')
-                        ? 'chathistory'
-                        : (offeredCaps.has('draft/chathistory') ? 'draft/chathistory' : null);
-
-                    const requestedCaps = [
-                        'batch',
-                        'away-notify',
-                        'message-tags',
-                        // Account of the sender on every message, so a nick alone is never trusted
-                        'account-tag',
-                        'server-time',
-                        // Own messages come back with their msgid (needed to react to, reply to or delete them)
-                        'echo-message',
-                        'draft/message-redaction',
-                        preferredHistoryCap,
-                        // History replays JOIN/PART/QUIT/... as real events instead of service text
-                        'draft/event-playback',
-                        // metadata-3 (e.g. Ergo >= 2.19) when offered, otherwise metadata-2 (older Ergo, other servers)
-                        preferredMetadataCap,
-                        'draft/multiline',
-                        // Read position shared by all sessions of the account
-                        'draft/read-marker',
-                        // Push for DMs and mentions while no client is connected (older Ergo: soju.im/webpush)
-                        offeredCaps.has('draft/webpush') ? 'draft/webpush' : 'soju.im/webpush',
-                        wantsSasl ? 'sasl' : null,
-                    ].filter((cap) => cap && offeredCaps.has(cap));
-
+                    const requestedCaps = wantedCaps();
                     if (requestedCaps.length > 0) {
                         sendLine(`CAP REQ :${requestedCaps.join(' ')}`);
                         capRequested = true;
@@ -234,30 +332,9 @@ export function createProtocolHandler({
             }
 
             if (parts[3] === 'ACK') {
-                const ackPayload = messageWithoutTags.includes(' ACK :') ? messageWithoutTags.split(' ACK :')[1] : '';
-                const capsAck = ackPayload.split(' ').filter(Boolean).map((cap) => cap.split('=')[0]);
-                const ackSet = new Set(capsAck);
-                ctx.supportsChathistory = ackSet.has('chathistory') || ackSet.has('draft/chathistory');
-                ctx.metadataVersion = ackSet.has('draft/metadata-3') ? 3 : (ackSet.has('draft/metadata-2') ? 2 : 0);
-                ctx.supportsMetadata = ctx.metadataVersion > 0;
-                ctx.supportsMessageTags = ackSet.has('message-tags');
-                ctx.supportsEchoMessage = ackSet.has('echo-message');
-                ctx.supportsRedaction = ackSet.has('draft/message-redaction');
-                ctx.supportsReadMarker = ackSet.has('draft/read-marker');
-                ctx.supportsWebpush = ackSet.has('draft/webpush') || ackSet.has('soju.im/webpush');
+                applyAck(capList(parts));
 
-                ctx.supportsMultiline = ackSet.has('draft/multiline');
-                if (ctx.supportsMultiline) {
-                    const multilineParams = Object.fromEntries(
-                        (capValues['draft/multiline'] || '').split(',').filter(Boolean).map((pair) => pair.split('='))
-                    );
-                    ctx.multilineMaxBytes = parseInt(multilineParams['max-bytes'], 10) || 4096;
-                    ctx.multilineMaxLines = parseInt(multilineParams['max-lines'], 10) || 0;
-                }
-
-                ctx.onCapabilities?.({ offered: [...offeredCaps].sort(), enabled: [...ackSet].sort() });
-
-                if (wantsSasl && ackSet.has('sasl')) {
+                if (wantsSasl && enabledCaps.has('sasl')) {
                     sendLine(`AUTHENTICATE ${sasl.mechanism}`);
                     startCapTimeout();
                 } else {

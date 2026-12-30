@@ -64,6 +64,15 @@ const commands = {
         if (!args[0]) return;
         ctx.sendRaw(`NICK ${args[0]}`);
     },
+    /** /setname <name> changes the real name shown in WHOIS. The server's answer is in the server window. */
+    setname: (args, ctx) => {
+        const realname = args.join(' ').trim();
+        if (!realname) {
+            ctx.addToServerWindow(ctx.t('server_command_usage', { usage: '/setname <name>' }), { kind: 'error' });
+            return;
+        }
+        ctx.sendServerCommand(`SETNAME :${realname}`);
+    },
     /** /displayname <name> sets the display name, without a name it is removed. */
     displayname: (args, ctx) => {
         if (!ctx.supportsMetadata) {

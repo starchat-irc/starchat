@@ -1,17 +1,4 @@
-export * from './core/irc-parser.js';
-export * from './core/irc-protocol.js';
-export * from './core/websocket.js';
-export * from './core/native-socket.js';
-export * from './core/formatting.js';
-export * from './core/store.js';
-export * from './core/messages.js';
-export * from './core/users.js';
-export * from './core/channels.js';
-export * from './core/services.js';
-export * from './core/servers.js';
-export * from './core/discovery.js';
-export * from './core/connection.js';
-export { commands, registerCommand } from './core/commands.js';
+export * from './core/index.js';
 export { createTranslator, messages, resolveLanguage } from './i18n/index.js';
 export { renderTemplate, templates } from './ui/templates.js';
 export { mountChat } from './ui/mount.js';

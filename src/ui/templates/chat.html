@@ -14,6 +14,15 @@
                      @click="closeMobileDrawers()"></div>
 
                 <div class="flex-grow-1 d-flex flex-column">
+                    <template x-for="invite in channelInvites" :key="invite.channel">
+                        <div class="chat-invite" role="status">
+                            <i class="bi bi-envelope-open"></i>
+                            <span class="chat-invite-text" x-text="t('invite_received', invite)"></span>
+                            <button type="button" class="chat-invite-action" @click="acceptInvite(invite.channel)">{{ t('invite_join') }}</button>
+                            <button type="button" class="chat-invite-action" @click="dismissInvite(invite.channel)">{{ t('invite_dismiss') }}</button>
+                        </div>
+                    </template>
+
                     <template x-if="sidebarMode === 'channels' || (sidebarMode === 'friends' && selectedFriendName && (isDirectMessageChannel(currentChannel) || currentChannel === 'Server'))">
                         <div class="flex-grow-1 d-flex flex-column">
                             {{> chat-messages }}
